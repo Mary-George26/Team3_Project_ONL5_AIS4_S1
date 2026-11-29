@@ -41,11 +41,10 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score, confusion_matrix, f1_score, precision_score,
     recall_score, roc_auc_score, roc_curve,precision_recall_curve,
-    average_precision_score,balanced_accuracy_score,
+    average_precision_score,balanced_accuracy_score, classification_report,
 )
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
-
 
 # ============================================================
 # 2. LOAD DATA
@@ -125,39 +124,213 @@ fpr_h, tpr_h, _ = roc_curve(y_test_h, heart_prob)
 auc_heart = roc_auc_score(y_test_h, heart_prob)
 
 # --- Dataset 2: Diabetes ---
-FEATURES_DIAB = ["age", "bmi_capped", "HbA1c_level", "blood_glucose_level",
-                 "hypertension", "heart_disease"]
-
-FEATURE_LABELS = {
-    "age": "Age", 
-    "bmi_capped": "BMI", 
-    "HbA1c_level": "HbA1c",
-    "blood_glucose_level": "Blood glucose", 
-    "hypertension": "Hypertension",
-    "heart_disease": "Heart disease",
-}
-
-X_diab = df[FEATURES_DIAB]
-y_diab = df["diabetes"]
-
-X_train_d, X_test_d, y_train_d, y_test_d = train_test_split(
-    X_diab, y_diab, test_size=0.25, random_state=42, stratify=y_diab
+# 1. LOAD TEST PREDICTIONS
+DIABETES_OUTPUT_DIR = Path(__file__).with_name(
+    "diabetes_model_outputs"
 )
 
-# IMPORTANT: fit preprocessing ONLY on training data.
-scaler_diab = StandardScaler()
-X_train_d_scaled = scaler_diab.fit_transform(X_train_d)
-X_test_d_scaled = scaler_diab.transform(X_test_d)
+DIABETES_PREDICTIONS_FILE = (
+    DIABETES_OUTPUT_DIR / "diabetes_test_predictions.csv"
+)
 
-model_diab = LogisticRegression(max_iter=1000, random_state=42)
-model_diab.fit(X_train_d_scaled, y_train_d)
+if not DIABETES_PREDICTIONS_FILE.exists():
+    raise FileNotFoundError(
+        f"Missing Diabetes predictions file: "
+        f"{DIABETES_PREDICTIONS_FILE}"
+    )
 
-test_probability_diab = model_diab.predict_proba(X_test_d_scaled)[:, 1]
-fpr_diab, tpr_diab, _ = roc_curve(y_test_d, test_probability_diab)
-auc_diab = roc_auc_score(y_test_d, test_probability_diab)
+diabetes_predictions_df = pd.read_csv(
+    DIABETES_PREDICTIONS_FILE
+)
 
-# Always predicting "no diabetes" is right this often. Accuracy alone is misleading.
-BASELINE_ACCURACY = 1 - y_test_d.mean()
+required_columns_diab = [
+    "Actual",
+    "Predicted",
+    "Probability_Diabetes",
+]
+
+missing_columns_diab = [
+    col for col in required_columns_diab
+    if col not in diabetes_predictions_df.columns
+]
+
+if missing_columns_diab:
+    raise ValueError(
+        f"Missing Diabetes prediction columns: "
+        f"{missing_columns_diab}"
+    )
+
+diabetes_feature_importance_df = pd.read_csv(
+    DIABETES_OUTPUT_DIR / "diabetes_feature_importance.csv"
+)
+# 2. EXTRACT ACTUAL AND PREDICTED VALUES
+y_test_diab_new = pd.to_numeric(
+    diabetes_predictions_df["Actual"],
+    errors="coerce"
+)
+
+test_predictions_diab_new = pd.to_numeric(
+    diabetes_predictions_df["Predicted"],
+    errors="coerce"
+)
+
+test_probability_diab_new = pd.to_numeric(
+    diabetes_predictions_df["Probability_Diabetes"],
+    errors="coerce"
+)
+
+if (
+    y_test_diab_new.isna().any()
+    or test_predictions_diab_new.isna().any()
+    or test_probability_diab_new.isna().any()
+):
+    raise ValueError("Invalid values in Diabetes predictions.")
+
+if not y_test_diab_new.isin([0, 1]).all():
+    raise ValueError("Actual values must be 0 or 1.")
+
+if not test_predictions_diab_new.isin([0, 1]).all():
+    raise ValueError("Predicted values must be 0 or 1.")
+
+if not test_probability_diab_new.between(0, 1).all():
+    raise ValueError("Probabilities must be between 0 and 1.")
+
+y_test_diab_new = y_test_diab_new.astype(int)
+test_predictions_diab_new = test_predictions_diab_new.astype(int)
+
+# 3. LOAD TRAINED GRADIENT BOOSTING MODEL
+DIABETES_MODEL_FILE = (
+    DIABETES_OUTPUT_DIR / "best_diabetes_model.joblib"
+)
+if not DIABETES_MODEL_FILE.exists():
+    raise FileNotFoundError(
+        f"Missing Diabetes model file: {DIABETES_MODEL_FILE}"
+    )
+diabetes_model_package = joblib.load(
+    DIABETES_MODEL_FILE
+)
+model_diab_new = diabetes_model_package["model"]
+MODEL_NAME_DIAB = diabetes_model_package["model_name"]
+THRESHOLD_DIAB_NEW = diabetes_model_package["threshold"]
+FEATURES_DIAB_NEW = diabetes_model_package["features"]
+
+# 4. LOAD FEATURE IMPORTANCE
+DIABETES_IMPORTANCE_FILE = (
+    DIABETES_OUTPUT_DIR / "diabetes_feature_importance.csv"
+)
+if not DIABETES_IMPORTANCE_FILE.exists():
+    raise FileNotFoundError(
+        f"Missing Diabetes feature importance file: "
+        f"{DIABETES_IMPORTANCE_FILE}"
+    )
+feature_importance_diab_new = pd.read_csv(
+    DIABETES_IMPORTANCE_FILE
+)
+required_importance_columns = ["feature", "importance"]
+if not all(
+    col in feature_importance_diab_new.columns
+    for col in required_importance_columns
+):
+    raise ValueError(
+        "Invalid Diabetes feature importance file."
+    )
+feature_importance_diab_new = (
+    feature_importance_diab_new
+    .sort_values("importance", ascending=False)
+    .reset_index(drop=True)
+)
+
+# 5. CALCULATE MODEL PERFORMANCE
+accuracy_diab_new = accuracy_score(
+    y_test_diab_new,
+    test_predictions_diab_new
+)
+precision_diab_new = precision_score(
+    y_test_diab_new,
+    test_predictions_diab_new,
+    zero_division=0
+)
+recall_diab_new = recall_score(
+    y_test_diab_new,
+    test_predictions_diab_new,
+    zero_division=0
+)
+f1_diab_new = f1_score(
+    y_test_diab_new,
+    test_predictions_diab_new,
+    zero_division=0
+)
+auc_diab_new = roc_auc_score(
+    y_test_diab_new,
+    test_probability_diab_new
+)
+pr_auc_diab_new = average_precision_score(
+    y_test_diab_new,
+    test_probability_diab_new
+)
+
+# 6. CONFUSION MATRIX AND SPECIFICITY
+confusion_matrix_diab_new = confusion_matrix(
+    y_test_diab_new,
+    test_predictions_diab_new,
+    labels=[0, 1]
+)
+tn_diab_new, fp_diab_new, fn_diab_new, tp_diab_new = (
+    confusion_matrix_diab_new.ravel()
+)
+specificity_diab_new = (
+    tn_diab_new / (tn_diab_new + fp_diab_new)
+    if (tn_diab_new + fp_diab_new) > 0 else 0
+)
+
+# 7. ROC CURVE
+fpr_diab_new, tpr_diab_new, roc_thresholds_diab_new = (
+    roc_curve(
+        y_test_diab_new,
+        test_probability_diab_new
+    )
+)
+
+# 8. PRECISION-RECALL CURVE
+precision_curve_diab_new, recall_curve_diab_new, pr_thresholds_diab_new = (
+    precision_recall_curve(
+        y_test_diab_new,
+        test_probability_diab_new
+    )
+)
+
+# 9. BASELINE ACCURACY
+BASELINE_ACCURACY_DIAB = (
+    y_test_diab_new == 0
+).mean()
+
+# 10. CLASSIFICATION REPORT
+classification_report_diab_new = classification_report(
+    y_test_diab_new,
+    test_predictions_diab_new,
+    target_names=["No diabetes", "Diabetes"],
+    output_dict=True,
+    zero_division=0
+)
+
+# 11. PRINT LOADED RESULTS
+print("=" * 55)
+print("DIABETES - GRADIENT BOOSTING")
+print("=" * 55)
+print("Model:", MODEL_NAME_DIAB)
+print("Threshold:", THRESHOLD_DIAB_NEW)
+print("Test samples:", len(y_test_diab_new))
+print("\n--- PERFORMANCE ---")
+print(f"Accuracy:    {accuracy_diab_new:.2%}")
+print(f"Precision:   {precision_diab_new:.2%}")
+print(f"Recall:      {recall_diab_new:.2%}")
+print(f"F1-Score:    {f1_diab_new:.4f}")
+print(f"ROC-AUC:     {auc_diab_new:.4f}")
+print(f"PR-AUC:      {pr_auc_diab_new:.4f}")
+print(f"Specificity: {specificity_diab_new:.2%}")
+print("\n--- TOP 10 FEATURES ---")
+print(feature_importance_diab_new.head(10).to_string(index=False))
+print("\nDiabetes model results loaded successfully!")
 
 # --- Dataset 3: Chronic Kidney Disease ---
 KIDNEY_PREDICTIONS_FILE = Path(__file__).with_name(
@@ -995,30 +1168,218 @@ explore_tab_diab = html.Div([
                 "diab-correlation-heatmap",height=450),lg=12, className="mb-3"),]),])
 
 model_tab_diab = html.Div([
-    html.Div(dbc.Row([
-        dbc.Col([
-            html.H5("Decision threshold", className="fw-bold mb-1"),
-            html.P("Predict diabetes when the model's probability is at least this value.", style={"fontSize": "13px", "color": MUTED_DIAB, "marginBottom": 0}),
-        ], lg=5),
-        dbc.Col(dcc.Slider(
-            id="diab-threshold-slider", min=0.05, max=0.95, step=0.05, value=0.3,
-            marks={0.05: "0.05", 0.3: "0.3", 0.5: "0.5", 0.7: "0.7", 0.95: "0.95"},
-            tooltip={"placement": "bottom", "always_visible": True},
-        ), lg=7, className="pt-3"),
-    ], align="center"), style={**PANEL_DIAB, "height": "auto", "marginBottom": "16px"}),
+    # MODEL INFORMATION
+    html.Div([
+        dbc.Row([
+            dbc.Col([
+                html.H4(
+                    "Diabetes Prediction Model",
+                    className="fw-bold mb-1"
+                ),
+                html.P(
+                    "Gradient Boosting Classifier",
+                    style={
+                        "color": MUTED_DIAB,
+                        "fontSize": "14px",
+                        "marginBottom": 0
+                    }
+                ),
+            ], md=8),
+            dbc.Col([
+                html.Div(
+                    "GRADIENT BOOSTING",
+                    className="text-center fw-bold",
+                    style={
+                        "backgroundColor": "#e8f3f3",
+                        "color": ACCENT,
+                        "padding": "10px",
+                        "borderRadius": "10px",
+                        "fontSize": "12px",
+                    }
+                )
+            ], md=4),
+        ], align="center")
+    ], style={**PANEL_DIAB, "marginBottom": "16px"}),
+    # DECISION THRESHOLD
+    html.Div([
+        dbc.Row([
+            dbc.Col([
+                html.H5(
+                    "Decision Threshold",
+                    className="fw-bold mb-1"
+                ),
+                html.P(
+                    "Predict diabetes when the estimated probability "
+                    "reaches or exceeds the selected threshold.",
+                    style={
+                        "fontSize": "13px",
+                        "color": MUTED_DIAB,
+                        "marginBottom": 0
+                    }
+                ),
+            ], lg=5),
+            dbc.Col([
+                dcc.Slider(
+                    id="diab-threshold-slider",
+                    min=0.05,
+                    max=0.95,
+                    step=0.05,
+                    value=THRESHOLD_DIAB_NEW,
+                    marks={
+                        0.05: "0.05",
+                        0.20: "0.20",
+                        0.35: "0.35",
+                        0.50: "0.50",
+                        0.70: "0.70",
+                        0.95: "0.95",
+                    },
+                    tooltip={
+                        "placement": "bottom",
+                        "always_visible": True
+                    },
+                )
+            ], lg=7, className="pt-3"),
+        ], align="center")
+    ], style={
+        **PANEL_DIAB,
+        "height": "auto",
+        "marginBottom": "16px"
+    }),
+    # PERFORMANCE KPI CARDS
     dbc.Row([
-        dbc.Col(metric_card_diab("Accuracy", "diab-accuracy-kpi", ACCENT, f"Baseline: {BASELINE_ACCURACY:.1%}"), lg=3, sm=6, className="mb-3"),
-        dbc.Col(metric_card_diab("Precision", "diab-precision-kpi", HEALTHY, "Predicted cases that are real"), lg=3, sm=6, className="mb-3"),
-        dbc.Col(metric_card_diab("Recall", "diab-recall-kpi", DIABETIC, "Diabetic patients found"), lg=3, sm=6, className="mb-3"),
-        dbc.Col(metric_card_diab("F1 score", "diab-f1-kpi", AMBER, "Balance"), lg=3, sm=6, className="mb-3"),
+        dbc.Col(
+            metric_card_diab(
+                "Accuracy",
+                "diab-accuracy-kpi",
+                ACCENT,
+                "Overall correct predictions"
+            ),
+            lg=2, md=4, sm=6, className="mb-3"
+        ),
+        dbc.Col(
+            metric_card_diab(
+                "Precision",
+                "diab-precision-kpi",
+                HEALTHY,
+                "Correct positive predictions"
+            ),
+            lg=2, md=4, sm=6, className="mb-3"
+        ),
+        dbc.Col(
+            metric_card_diab(
+                "Recall",
+                "diab-recall-kpi",
+                DIABETIC,
+                "Diabetes cases detected"
+            ),
+            lg=2, md=4, sm=6, className="mb-3"
+        ),
+        dbc.Col(
+            metric_card_diab(
+                "F1-Score",
+                "diab-f1-kpi",
+                AMBER,
+                "Precision and recall balance"
+            ),
+            lg=2, md=4, sm=6, className="mb-3"
+        ),
+        dbc.Col(
+            metric_card_diab(
+                "ROC-AUC",
+                "diab-auc-kpi",
+                ACCENT,
+                "Discrimination performance"
+            ),
+            lg=2, md=4, sm=6, className="mb-3"
+        ),
+        dbc.Col(
+            metric_card_diab(
+                "Specificity",
+                "diab-specificity-kpi",
+                HEALTHY,
+                "Non-diabetes cases identified"
+            ),
+            lg=2, md=4, sm=6, className="mb-3"
+        ),
+    ]),
+    # CLASSIFICATION PERFORMANCE
+    dbc.Row([
+        dbc.Col(
+            chart_panel_diab(
+                "Confusion Matrix",
+                "Actual versus predicted diabetes cases",
+                "diab-confusion-heatmap"
+            ),
+            lg=5, className="mb-3"
+        ),
+        dbc.Col(
+            chart_panel_diab(
+                "ROC Curve",
+                "True positive rate versus false positive rate",
+                "diab-roc-line"
+            ),
+            lg=7, className="mb-3"
+        ),
+    ]),
+    # PRECISION - RECALL ANALYSIS
+    dbc.Row([
+        dbc.Col(
+            chart_panel_diab(
+                "Precision-Recall Curve",
+                "Trade-off between precision and recall",
+                "diab-pr-curve"
+            ),
+            lg=7, className="mb-3"
+        ),
+        dbc.Col(
+            chart_panel_diab(
+                "Prediction Probability Distribution",
+                "Probability distribution by actual class",
+                "diab-prob-hist"
+            ),
+            lg=5, className="mb-3"
+        ),
+    ]),
+    # FEATURE IMPORTANCE
+    dbc.Row([
+        dbc.Col(
+            chart_panel_diab(
+                "Feature Importance",
+                "Most influential features used by Gradient Boosting",
+                "diab-importance-bar"
+            ),
+            lg=12, className="mb-3"
+        ),
+    ]),
+    # MODEL CALIBRATION AND ERROR ANALYSIS
+    dbc.Row([
+        dbc.Col(
+            chart_panel_diab(
+                "Calibration Curve",
+                "Agreement between predicted probabilities and observed outcomes",
+                "diab-calibration-curve"
+            ),
+            lg=6, className="mb-3"
+        ),
+        dbc.Col(
+            chart_panel_diab(
+                "Classification Report",
+                "Precision, recall and F1-score for each class",
+                "diab-classification-report"
+            ),
+            lg=6, className="mb-3"
+        ),
     ]),
     dbc.Row([
-        dbc.Col(chart_panel_diab("Confusion matrix", "Actual versus predicted class", "diab-confusion-heatmap"), lg=5, className="mb-3"),
-        dbc.Col(chart_panel_diab("ROC curve", "The dot marks the selected threshold", "diab-roc-line"), lg=7, className="mb-3"),
-    ]),
-    dbc.Row([
-        dbc.Col(chart_panel_diab("Predicted probabilities", "Percent of each actual group", "diab-prob-hist"), lg=7, className="mb-3"),
-        dbc.Col(chart_panel_diab("What drives the prediction", "Standardized coefficients", "diab-importance-bar"), lg=5, className="mb-3"),
+        dbc.Col(
+            chart_panel_diab(
+                "Prediction Error Analysis",
+                "Distribution of correct and incorrect predictions",
+                "diab-error-analysis"
+            ),
+            lg=12, className="mb-3"
+        ),
+
     ]),
 ])
 
@@ -1235,10 +1596,7 @@ explore_tab_kidney = html.Div([
 ])
 
 kidney_model_tab = html.Div([
-
-    # ========================================================
     # MODEL EVALUATION HEADER
-    # ========================================================
     html.Div([
         html.H4(
             "CKD Model Performance",
@@ -1249,10 +1607,7 @@ kidney_model_tab = html.Div([
             className="text-muted mb-0"
         ),
     ], style={"marginBottom": "20px"}),
-
-    # ========================================================
     # THRESHOLD FILTER
-    # ========================================================
     html.Div([
         html.Label(
             "Classification Threshold",
@@ -1287,10 +1642,7 @@ kidney_model_tab = html.Div([
         "borderRadius": "16px",
         "marginBottom": "20px"
     }),
-
-    # ========================================================
     # KPI CARDS
-    # ========================================================
     dbc.Row([
         dbc.Col(
             metric_card_kidney(
@@ -1325,10 +1677,7 @@ kidney_model_tab = html.Div([
             lg=3, sm=6, className="mb-3"
         ),
     ]),
-
-    # ========================================================
     # MAIN EVALUATION CHARTS
-    # ========================================================
     dbc.Row([
         dbc.Col(
             chart_panel_kidney(
@@ -1347,10 +1696,7 @@ kidney_model_tab = html.Div([
             lg=6, className="mb-3"
         ),
     ]),
-
-    # ========================================================
     # PRECISION-RECALL & THRESHOLD ANALYSIS
-    # ========================================================
     dbc.Row([
         dbc.Col(
             chart_panel_kidney(
@@ -1369,10 +1715,7 @@ kidney_model_tab = html.Div([
             lg=6, className="mb-3"
         ),
     ]),
-
-    # ========================================================
     # EVALUATION INFORMATION
-    # ========================================================
     html.Div([
         html.H6(
             "Evaluation Information",
@@ -2463,69 +2806,300 @@ def update_model_heart(threshold):
     Output("diab-precision-kpi", "children"),
     Output("diab-recall-kpi", "children"),
     Output("diab-f1-kpi", "children"),
+    Output("diab-auc-kpi", "children"),
+    Output("diab-specificity-kpi", "children"),
     Output("diab-confusion-heatmap", "figure"),
     Output("diab-roc-line", "figure"),
+    Output("diab-pr-curve", "figure"),
     Output("diab-prob-hist", "figure"),
     Output("diab-importance-bar", "figure"),
+    Output("diab-calibration-curve", "figure"),
+    Output("diab-classification-report", "figure"),
+    Output("diab-error-analysis", "figure"),
     Input("diab-threshold-slider", "value"),
 )
 def update_model_diab(threshold):
-    predictions = (test_probability_diab >= threshold).astype(int)
-    accuracy = accuracy_score(y_test_d, predictions)
-    precision = precision_score(y_test_d, predictions, zero_division=0)
-    recall = recall_score(y_test_d, predictions, zero_division=0)
-    f1 = f1_score(y_test_d, predictions, zero_division=0)
+    from sklearn.metrics import (
+        accuracy_score,
+        precision_score,
+        recall_score,
+        f1_score,
+        confusion_matrix,
+        roc_curve,
+        roc_auc_score,
+        precision_recall_curve,
+        average_precision_score,
+        classification_report,
+    )
+    from sklearn.calibration import calibration_curve
 
+    # 1. LOAD SAVED TEST PREDICTIONS
+    y_true = diabetes_predictions_df["Actual"].astype(int).to_numpy()
+    probabilities = (
+        diabetes_predictions_df["Probability_Diabetes"]
+        .astype(float)
+        .to_numpy()
+    )
+    predictions = (probabilities >= threshold).astype(int)
+
+    # 2. CALCULATE PERFORMANCE METRICS
+    accuracy = accuracy_score(y_true, predictions)
+    precision = precision_score(y_true, predictions, zero_division=0)
+    recall = recall_score(y_true, predictions, zero_division=0)
+    f1 = f1_score(y_true, predictions, zero_division=0)
+    auc_value = roc_auc_score(y_true, probabilities)
+    average_precision = average_precision_score(y_true, probabilities)
+    matrix = confusion_matrix(y_true, predictions, labels=[0, 1])
+    tn, fp, fn, tp = matrix.ravel()
+    specificity = tn / (tn + fp) if (tn + fp) else 0
+
+    # 3. CONFUSION MATRIX
     labels = ["No diabetes", "Diabetes"]
-    matrix = confusion_matrix(y_test_d, predictions, labels=[0, 1])
     confusion_fig = px.imshow(
-        matrix, x=labels, y=labels, text_auto=",", aspect="auto",
-        color_continuous_scale=[[0, "#eef5f6"], [1, ACCENT]],
-        labels={"x": "Predicted", "y": "Actual", "color": "Patients"},
+        matrix,
+        x=labels,
+        y=labels,
+        text_auto=",",
+        aspect="auto",
+        color_continuous_scale=[
+            [0, "#eef5f6"],
+            [1, ACCENT],
+        ],
+        labels={
+            "x": "Predicted",
+            "y": "Actual",
+            "color": "Patients",
+        },
     )
     confusion_fig.update_traces(textfont={"size": 20})
     confusion_fig.update_layout(coloraxis_showscale=False)
 
-    # Point on the ROC curve that matches the chosen threshold.
-    tn, fp, fn, tp = matrix.ravel()
+    # 4. ROC CURVE
+    fpr, tpr, _ = roc_curve(y_true, probabilities)
     point_fpr = fp / (fp + tn) if (fp + tn) else 0
     point_tpr = tp / (tp + fn) if (tp + fn) else 0
-
-    roc_fig = px.line(x=fpr_diab, y=tpr_diab, labels={"x": "False positive rate", "y": "True positive rate"})
-    roc_fig.update_traces(line={"color": ACCENT, "width": 3}, name=f"ROC-AUC {auc_diab:.3f}", showlegend=True)
-    roc_fig.add_scatter(x=[0, 1], y=[0, 1], mode="lines", name="Random guess",
-                        line={"color": "#b3c0c7", "dash": "dash"})
-    roc_fig.add_scatter(x=[point_fpr], y=[point_tpr], mode="markers",
-                        name=f"Threshold {threshold:.2f}",
-                        marker={"color": DIABETIC, "size": 12})
+    roc_fig = px.line(
+        x=fpr,
+        y=tpr,
+        labels={
+            "x": "False positive rate",
+            "y": "True positive rate",
+        },
+    )
+    roc_fig.update_traces(
+        line={"color": ACCENT, "width": 3},
+        name=f"ROC-AUC {auc_value:.3f}",
+        showlegend=True,
+    )
+    roc_fig.add_scatter(
+        x=[0, 1],
+        y=[0, 1],
+        mode="lines",
+        name="Random guess",
+        line={"color": "#b3c0c7", "dash": "dash"},
+    )
+    roc_fig.add_scatter(
+        x=[point_fpr],
+        y=[point_tpr],
+        mode="markers",
+        name=f"Threshold {threshold:.2f}",
+        marker={"color": DIABETIC, "size": 12},
+    )
     roc_fig.update_xaxes(range=[0, 1])
     roc_fig.update_yaxes(range=[0, 1.03])
 
-    # Histogram by ACTUAL label
-    test_df = pd.DataFrame({
-        "Predicted probability": test_probability_diab,
-        "Actual outcome": y_test_d.map({0: "No diabetes", 1: "Diabetes"}).to_numpy(),
+    # 5. PRECISION-RECALL CURVE
+    pr_precision, pr_recall, _ = precision_recall_curve(
+        y_true, probabilities
+    )
+    pr_fig = px.line(
+        x=pr_recall,
+        y=pr_precision,
+        labels={
+            "x": "Recall",
+            "y": "Precision",
+        },
+    )
+    pr_fig.update_traces(
+        line={"color": ACCENT, "width": 3},
+        name=f"PR-AUC {average_precision:.3f}",
+        showlegend=True,
+    )
+    pr_fig.add_scatter(
+        x=[recall],
+        y=[precision],
+        mode="markers",
+        name=f"Threshold {threshold:.2f}",
+        marker={"color": DIABETIC, "size": 12},
+    )
+    pr_fig.update_xaxes(range=[0, 1])
+    pr_fig.update_yaxes(range=[0, 1.03])
+
+    # 6. PREDICTED PROBABILITY DISTRIBUTION
+    test_df_diab = pd.DataFrame({
+        "Predicted probability": probabilities,
+        "Actual outcome": pd.Series(y_true).map({
+            0: "No diabetes",
+            1: "Diabetes",
+        }),
     })
     prob_fig = px.histogram(
-        test_df, x="Predicted probability", color="Actual outcome", barmode="overlay",
-        histnorm="percent", opacity=0.75, nbins=25, color_discrete_map=RESULT_COLORS_DIAB,
-        category_orders={"Actual outcome": ["No diabetes", "Diabetes"]},
+        test_df_diab,
+        x="Predicted probability",
+        color="Actual outcome",
+        barmode="overlay",
+        histnorm="percent",
+        opacity=0.75,
+        nbins=25,
+        color_discrete_map=RESULT_COLORS_DIAB,
+        category_orders={
+            "Actual outcome": ["No diabetes", "Diabetes"]
+        },
     )
     prob_fig.update_yaxes(title="Percent of group")
-    prob_fig.add_vline(x=threshold, line_dash="dash", line_color=INK,
-                       annotation_text=f"Threshold {threshold:.2f}", annotation_position="top")
+    prob_fig.add_vline(
+        x=threshold,
+        line_dash="dash",
+        line_color=INK,
+        annotation_text=f"Threshold {threshold:.2f}",
+        annotation_position="top",
+    )
 
-    coefs = pd.DataFrame({
-        "Feature": [FEATURE_LABELS[f] for f in FEATURES_DIAB],
-        "Coefficient": model_diab.coef_[0],
-    }).sort_values("Coefficient")
-    importance_fig = px.bar(coefs, x="Coefficient", y="Feature", orientation="h",
-                            color_discrete_sequence=[ACCENT])
-    importance_fig.update_yaxes(title=None)
+    # 7. FEATURE IMPORTANCE
+    importance_df = diabetes_feature_importance_df.copy()
+    importance_df = importance_df.sort_values(
+        "importance", ascending=True
+    ).tail(15)
+    importance_df["Feature"] = (
+        importance_df["feature"]
+        .str.replace("num__", "", regex=False)
+        .str.replace("cat__", "", regex=False)
+        .str.replace("_", " ", regex=False)
+    )
+    importance_fig = px.bar(
+        importance_df,
+        x="importance",
+        y="Feature",
+        orientation="h",
+        color_discrete_sequence=[ACCENT],
+        labels={
+            "importance": "Importance",
+            "Feature": "",
+        },
+    )
+    importance_fig.update_layout(
+        yaxis={"categoryorder": "total ascending"}
+    )
 
-    return (f"{accuracy:.1%}", f"{precision:.1%}", f"{recall:.1%}", f"{f1:.1%}",
-            format_chart_diab(confusion_fig), format_chart_diab(roc_fig),
-            format_chart_diab(prob_fig), format_chart_diab(importance_fig))
+    # 8. CALIBRATION CURVE
+    fraction_positive, mean_predicted = calibration_curve(
+        y_true,
+        probabilities,
+        n_bins=10,
+        strategy="quantile",
+    )
+    calibration_fig = px.line(
+        x=mean_predicted,
+        y=fraction_positive,
+        markers=True,
+        labels={
+            "x": "Mean predicted probability",
+            "y": "Fraction of positives",
+        },
+    )
+    calibration_fig.update_traces(
+        line={"color": ACCENT, "width": 3},
+        marker={"size": 8},
+        name="Gradient Boosting",
+    )
+    calibration_fig.add_scatter(
+        x=[0, 1],
+        y=[0, 1],
+        mode="lines",
+        name="Perfect calibration",
+        line={"color": "#b3c0c7", "dash": "dash"},
+    )
+    calibration_fig.update_xaxes(range=[0, 1])
+    calibration_fig.update_yaxes(range=[0, 1])
+
+    # 9. CLASSIFICATION REPORT
+    report = classification_report(
+        y_true,
+        predictions,
+        labels=[0, 1],
+        target_names=["No diabetes", "Diabetes"],
+        output_dict=True,
+        zero_division=0,
+    )
+    report_df = pd.DataFrame(report).T.loc[
+        ["No diabetes", "Diabetes", "macro avg", "weighted avg"],
+        ["precision", "recall", "f1-score"],
+    ]
+    report_fig = px.imshow(
+        report_df,
+        text_auto=".2f",
+        aspect="auto",
+        color_continuous_scale=[
+            [0, "#eef5f6"],
+            [1, ACCENT],
+        ],
+        labels={
+            "x": "Metric",
+            "y": "Class",
+            "color": "Score",
+        },
+        zmin=0,
+        zmax=1,
+    )
+    report_fig.update_traces(textfont={"size": 14})
+    report_fig.update_layout(coloraxis_showscale=False)
+
+    # 10. ERROR ANALYSIS
+    error_df = pd.DataFrame({
+        "Prediction outcome": [
+            "True Negative",
+            "False Positive",
+            "False Negative",
+            "True Positive",
+        ],
+        "Patients": [tn, fp, fn, tp],
+        "Type": [
+            "Correct",
+            "Incorrect",
+            "Incorrect",
+            "Correct",
+        ],
+    })
+    error_fig = px.bar(
+        error_df,
+        x="Prediction outcome",
+        y="Patients",
+        color="Type",
+        text="Patients",
+        color_discrete_map={
+            "Correct": HEALTHY,
+            "Incorrect": DIABETIC,
+        },
+    )
+    error_fig.update_traces(textposition="outside")
+
+    # 11. RETURN ALL KPIs AND FIGURES
+    return (
+        f"{accuracy:.1%}",
+        f"{precision:.1%}",
+        f"{recall:.1%}",
+        f"{f1:.1%}",
+        f"{auc_value:.3f}",
+        f"{specificity:.1%}",
+        format_chart_diab(confusion_fig),
+        format_chart_diab(roc_fig),
+        format_chart_diab(pr_fig),
+        format_chart_diab(prob_fig),
+        format_chart_diab(importance_fig),
+        format_chart_diab(calibration_fig),
+        format_chart_diab(report_fig),
+        format_chart_diab(error_fig),
+    )
 
 # --- Dataset 3: Chronic Kidney Disease ---
 @app.callback(
