@@ -54,21 +54,17 @@ from sklearn.preprocessing import StandardScaler
 HEART_FILE = Path(__file__).with_name("cardio_cleaned.csv")
 if not HEART_FILE.exists():
     raise FileNotFoundError(f"Put cardio_cleaned.csv next to this script: {HEART_FILE}")
-
 df_heart = pd.read_csv(HEART_FILE)
 
 # --- Dataset 2: Diabetes ---
 DATA_FILE = Path(__file__).with_name("diabetes_cleaned.csv")
 if not DATA_FILE.exists():
     raise FileNotFoundError(f"Put diabetes_cleaned.csv next to this script: {DATA_FILE}")
-
 df = pd.read_csv(DATA_FILE)
 df["result"] = df["diabetes"].map({0: "No diabetes", 1: "Diabetes"})
 df["hypertension_txt"] = df["hypertension"].map({0: "No", 1: "Yes"})
 df["heart_disease_txt"] = df["heart_disease"].map({0: "No", 1: "Yes"})
-
 OVERALL_RATE = df["diabetes"].mean()
-
 # Fixed category order so charts always read from low to high.
 ORDERS = {
     "age_group": ["<18", "18-30", "31-45", "46-60", "60+"],
@@ -86,7 +82,6 @@ BREAKDOWNS = {
     "hypertension_txt": "Hypertension",
     "heart_disease_txt": "Heart disease",
 }
-
 def dropdown_options(column, all_label):
     """'All' plus the categories of a column, in the fixed order above."""
     return [{"label": all_label, "value": "All"}] + [
@@ -97,7 +92,6 @@ def dropdown_options(column, all_label):
 KIDNEY_FILE = Path(__file__).with_name("kidney_cleaned.csv")
 if not KIDNEY_FILE.exists():
     raise FileNotFoundError(f"Put kidney_cleaned.csv next to this script: {KIDNEY_FILE}")
-
 df_kidney = pd.read_csv(KIDNEY_FILE)
 
 # ============================================================
@@ -107,18 +101,14 @@ df_kidney = pd.read_csv(KIDNEY_FILE)
 HEART_FEATURES = ["age_years", "gender", "cholesterol", "ap_hi", "ap_lo"]
 X_heart = df_heart[HEART_FEATURES]
 y_heart = df_heart["cardio"]
-
 X_train_h, X_test_h, y_train_h, y_test_h = train_test_split(
     X_heart, y_heart, test_size=0.25, random_state=42, stratify=y_heart
 )
-
 scaler_heart = StandardScaler()
 X_train_h_scaled = scaler_heart.fit_transform(X_train_h)
 X_test_h_scaled = scaler_heart.transform(X_test_h)
-
 model_heart = LogisticRegression(max_iter=1000, random_state=42)
 model_heart.fit(X_train_h_scaled, y_train_h)
-
 heart_prob = model_heart.predict_proba(X_test_h_scaled)[:, 1]
 fpr_h, tpr_h, _ = roc_curve(y_test_h, heart_prob)
 auc_heart = roc_auc_score(y_test_h, heart_prob)
@@ -128,38 +118,31 @@ auc_heart = roc_auc_score(y_test_h, heart_prob)
 DIABETES_OUTPUT_DIR = Path(__file__).with_name(
     "diabetes_model_outputs"
 )
-
 DIABETES_PREDICTIONS_FILE = (
     DIABETES_OUTPUT_DIR / "diabetes_test_predictions.csv"
 )
-
 if not DIABETES_PREDICTIONS_FILE.exists():
     raise FileNotFoundError(
         f"Missing Diabetes predictions file: "
         f"{DIABETES_PREDICTIONS_FILE}"
     )
-
 diabetes_predictions_df = pd.read_csv(
     DIABETES_PREDICTIONS_FILE
 )
-
 required_columns_diab = [
     "Actual",
     "Predicted",
     "Probability_Diabetes",
 ]
-
 missing_columns_diab = [
     col for col in required_columns_diab
     if col not in diabetes_predictions_df.columns
 ]
-
 if missing_columns_diab:
     raise ValueError(
         f"Missing Diabetes prediction columns: "
         f"{missing_columns_diab}"
     )
-
 diabetes_feature_importance_df = pd.read_csv(
     DIABETES_OUTPUT_DIR / "diabetes_feature_importance.csv"
 )
@@ -168,36 +151,28 @@ y_test_diab_new = pd.to_numeric(
     diabetes_predictions_df["Actual"],
     errors="coerce"
 )
-
 test_predictions_diab_new = pd.to_numeric(
     diabetes_predictions_df["Predicted"],
     errors="coerce"
 )
-
 test_probability_diab_new = pd.to_numeric(
     diabetes_predictions_df["Probability_Diabetes"],
     errors="coerce"
 )
-
 if (
     y_test_diab_new.isna().any()
     or test_predictions_diab_new.isna().any()
     or test_probability_diab_new.isna().any()
 ):
     raise ValueError("Invalid values in Diabetes predictions.")
-
 if not y_test_diab_new.isin([0, 1]).all():
     raise ValueError("Actual values must be 0 or 1.")
-
 if not test_predictions_diab_new.isin([0, 1]).all():
     raise ValueError("Predicted values must be 0 or 1.")
-
 if not test_probability_diab_new.between(0, 1).all():
     raise ValueError("Probabilities must be between 0 and 1.")
-
 y_test_diab_new = y_test_diab_new.astype(int)
 test_predictions_diab_new = test_predictions_diab_new.astype(int)
-
 # 3. LOAD TRAINED GRADIENT BOOSTING MODEL
 DIABETES_MODEL_FILE = (
     DIABETES_OUTPUT_DIR / "best_diabetes_model.joblib"
@@ -213,7 +188,6 @@ model_diab_new = diabetes_model_package["model"]
 MODEL_NAME_DIAB = diabetes_model_package["model_name"]
 THRESHOLD_DIAB_NEW = diabetes_model_package["threshold"]
 FEATURES_DIAB_NEW = diabetes_model_package["features"]
-
 # 4. LOAD FEATURE IMPORTANCE
 DIABETES_IMPORTANCE_FILE = (
     DIABETES_OUTPUT_DIR / "diabetes_feature_importance.csv"
@@ -239,7 +213,6 @@ feature_importance_diab_new = (
     .sort_values("importance", ascending=False)
     .reset_index(drop=True)
 )
-
 # 5. CALCULATE MODEL PERFORMANCE
 accuracy_diab_new = accuracy_score(
     y_test_diab_new,
@@ -268,7 +241,6 @@ pr_auc_diab_new = average_precision_score(
     y_test_diab_new,
     test_probability_diab_new
 )
-
 # 6. CONFUSION MATRIX AND SPECIFICITY
 confusion_matrix_diab_new = confusion_matrix(
     y_test_diab_new,
@@ -282,7 +254,6 @@ specificity_diab_new = (
     tn_diab_new / (tn_diab_new + fp_diab_new)
     if (tn_diab_new + fp_diab_new) > 0 else 0
 )
-
 # 7. ROC CURVE
 fpr_diab_new, tpr_diab_new, roc_thresholds_diab_new = (
     roc_curve(
@@ -290,7 +261,6 @@ fpr_diab_new, tpr_diab_new, roc_thresholds_diab_new = (
         test_probability_diab_new
     )
 )
-
 # 8. PRECISION-RECALL CURVE
 precision_curve_diab_new, recall_curve_diab_new, pr_thresholds_diab_new = (
     precision_recall_curve(
@@ -298,12 +268,10 @@ precision_curve_diab_new, recall_curve_diab_new, pr_thresholds_diab_new = (
         test_probability_diab_new
     )
 )
-
 # 9. BASELINE ACCURACY
 BASELINE_ACCURACY_DIAB = (
     y_test_diab_new == 0
 ).mean()
-
 # 10. CLASSIFICATION REPORT
 classification_report_diab_new = classification_report(
     y_test_diab_new,
@@ -313,91 +281,57 @@ classification_report_diab_new = classification_report(
     zero_division=0
 )
 
-# 11. PRINT LOADED RESULTS
-print("=" * 55)
-print("DIABETES - GRADIENT BOOSTING")
-print("=" * 55)
-print("Model:", MODEL_NAME_DIAB)
-print("Threshold:", THRESHOLD_DIAB_NEW)
-print("Test samples:", len(y_test_diab_new))
-print("\n--- PERFORMANCE ---")
-print(f"Accuracy:    {accuracy_diab_new:.2%}")
-print(f"Precision:   {precision_diab_new:.2%}")
-print(f"Recall:      {recall_diab_new:.2%}")
-print(f"F1-Score:    {f1_diab_new:.4f}")
-print(f"ROC-AUC:     {auc_diab_new:.4f}")
-print(f"PR-AUC:      {pr_auc_diab_new:.4f}")
-print(f"Specificity: {specificity_diab_new:.2%}")
-print("\n--- TOP 10 FEATURES ---")
-print(feature_importance_diab_new.head(10).to_string(index=False))
-print("\nDiabetes model results loaded successfully!")
-
 # --- Dataset 3: Chronic Kidney Disease ---
 KIDNEY_PREDICTIONS_FILE = Path(__file__).with_name(
     "ckd_test_predictions.csv"
 )
-
 if not KIDNEY_PREDICTIONS_FILE.exists():
     raise FileNotFoundError(
         f"Put ckd_test_predictions.csv next to this script: "
         f"{KIDNEY_PREDICTIONS_FILE}"
     )
-
 kidney_predictions_df = pd.read_csv(KIDNEY_PREDICTIONS_FILE)
-
 required_columns = [
     "Actual",
     "Predicted",
     "Probability_CKD"
 ]
-
 missing_columns = [
     col for col in required_columns
     if col not in kidney_predictions_df.columns
 ]
-
 if missing_columns:
     raise ValueError(
         f"Missing columns in CKD predictions file: {missing_columns}"
     )
-
 y_test_k = kidney_predictions_df["Actual"].map({
     "No CKD": 0,
     "CKD": 1
 })
-
 test_probability_kidney = pd.to_numeric(
     kidney_predictions_df["Probability_CKD"],
     errors="coerce"
 )
-
 if y_test_k.isna().any() or test_probability_kidney.isna().any():
     raise ValueError("Invalid values in CKD test predictions.")
-
 fpr_k, tpr_k, roc_thresholds_k = roc_curve(
     y_test_k,
     test_probability_kidney
 )
-
 auc_kidney = roc_auc_score(
     y_test_k,
     test_probability_kidney
 )
-
-# ============================================================
 # ADDITIONAL CKD EVALUATION METRICS
-# ============================================================
 # Precision-Recall Curve
 precision_k, recall_k, pr_thresholds_k = precision_recall_curve(
     y_test_k,
     test_probability_kidney
 )
-
 average_precision_kidney = average_precision_score(
     y_test_k,
     test_probability_kidney
 )
-
 # Threshold Analysis
 threshold_values_k = np.linspace(0.05, 0.95, 19)
 
@@ -426,7 +360,6 @@ threshold_metrics_df_k = pd.DataFrame(threshold_metrics_k)
 # ============================================================
 # 4. DASH APP + UNIFIED PREMIUM DESIGN SYSTEM
 # ============================================================
-
 FONT_URL = (
     "https://fonts.googleapis.com/css2?"
     "family=IBM+Plex+Sans:wght@400;500;600;700;800&display=swap"
@@ -789,6 +722,7 @@ app.index_string = app.index_string.replace(
             color: {TEAL} !important;
             font-weight: 700 !important;
         }}
+    
     </style>
     </head>
     """
@@ -981,14 +915,14 @@ heart_full_tab = html.Div([
         className="dashboard-tabs",
         children=[
             dcc.Tab(
-                label="01 Explore the Data",
+                label="Explore Data",
                 value="heart-explore",
                 children=overview_tab_heart,
                 className="dashboard-tab",
                 selected_className="dashboard-tab--selected"
             ),
             dcc.Tab(
-                label="02 Evaluate the Model",
+                label="Evaluate Model",
                 value="heart-evaluate",
                 children=model_tab_heart,
                 className="dashboard-tab",
@@ -1166,7 +1100,6 @@ explore_tab_diab = html.Div([
     dbc.Row([dbc.Col(chart_panel_diab("Health Indicators Correlation",
                 "Strength and direction of relationships between numerical variables",
                 "diab-correlation-heatmap",height=450),lg=12, className="mb-3"),]),])
-
 model_tab_diab = html.Div([
     # MODEL INFORMATION
     html.Div([
@@ -1383,36 +1316,14 @@ model_tab_diab = html.Div([
     ]),
 ])
 
-check_tab_diab = dbc.Row([
-    dbc.Col(html.Div([
-        html.H5("Patient details", style={"fontWeight": "600", "fontSize": "16px", "marginBottom": "14px"}),
-        dbc.Row([
-            field_diab("Age (years)", dcc.Input(id="diab-calc-age", type="number", value=45, min=0, max=100, step=1), md=6),
-            field_diab("BMI", dcc.Input(id="diab-calc-bmi", type="number", value=27, min=10, max=60, step=0.1), md=6),
-            field_diab("HbA1c (%)", dcc.Input(id="diab-calc-hba1c", type="number", value=5.5, min=3, max=10, step=0.1), md=6),
-            field_diab("Blood glucose (mg/dL)", dcc.Input(id="diab-calc-glucose", type="number", value=140, min=50, max=400, step=1), md=6),
-            field_diab("Hypertension", dcc.Dropdown(id="diab-calc-hyp", options=[{"label": "No", "value": 0}, {"label": "Yes", "value": 1}], value=0, clearable=False), md=6),
-            field_diab("Heart disease", dcc.Dropdown(id="diab-calc-heart", options=[{"label": "No", "value": 0}, {"label": "Yes", "value": 1}], value=0, clearable=False), md=6),
-        ]),
-    ], style=PANEL_DIAB), lg=5, className="mb-3"),
-    dbc.Col(html.Div([
-        html.H5("Estimated chance of diabetes", style={"fontWeight": "600", "fontSize": "16px", "marginBottom": "10px"}),
-        html.Div(id="diab-calc-prob", style={"fontSize": "56px", "fontWeight": "600", "lineHeight": "1.1"}),
-        dbc.Progress(id="diab-calc-progress", value=0, style={"height": "12px", "margin": "14px 0"}),
-        html.P(id="diab-calc-msg", style={"fontSize": "15px"}),
-        html.P("This is a classroom model...", style={"color": MUTED_DIAB, "fontSize": "13px", "marginTop": "24px", "marginBottom": 0}),
-    ], style=PANEL_DIAB), lg=7, className="mb-3"),
-])
-
 diab_full_tab = html.Div([
     dcc.Tabs(
         id="diab-sub-tabs",
         value="diab-explore",
         className="dashboard-tabs",
         children=[
-            dcc.Tab(label="Explore patients", value="diab-explore", children=explore_tab_diab, className="dashboard-tab", selected_className="dashboard-tab--selected"),
-            dcc.Tab(label="Evaluate the model", value="diab-evaluate", children=model_tab_diab, className="dashboard-tab", selected_className="dashboard-tab--selected"),
-            dcc.Tab(label="Check a patient", value="diab-check", children=check_tab_diab, className="dashboard-tab", selected_className="dashboard-tab--selected"),
+            dcc.Tab(label="Explore Data", value="diab-explore", children=explore_tab_diab, className="dashboard-tab", selected_className="dashboard-tab--selected"),
+            dcc.Tab(label="Evaluate Model", value="diab-evaluate", children=model_tab_diab, className="dashboard-tab", selected_className="dashboard-tab--selected"),
         ]
     )
 ])
@@ -1755,14 +1666,14 @@ kidney_full_tab = html.Div([
         className="dashboard-tabs",
         children=[
             dcc.Tab(
-                label="Explore patients",
+                label="Explore Data",
                 value="kidney-explore",
                 children=explore_tab_kidney,
                 className="dashboard-tab",
                 selected_className="dashboard-tab--selected"
             ),
             dcc.Tab(
-                label="Evaluate the model",
+                label="Evaluate Model",
                 value="kidney-evaluate",
                 children=kidney_model_tab,
                 className="dashboard-tab",
@@ -1864,6 +1775,7 @@ def update_overview_heart(selected_gender, age_range):
             "Cardiovascular Disease": RED
         }
     )
+
     pie_fig.update_traces(
         textinfo="percent+label",
         textposition="outside",
@@ -2455,13 +2367,18 @@ def update_kidney_overview(selected_age_group, min_age):
     pie_fig.update_traces(
         textinfo="percent+label",
         textposition="outside",
+        textfont={
+            "color": "#F8FAFC",
+            "size": 13,
+        },
         marker={
             "line": {
                 "color": "white",
-                "width": 2
+                "width": 2,
             }
-        }
+        },
     )
+    pie_fig.update_layout(showlegend=False)
     pie_fig.update_layout(showlegend=False)
     hist_fig = px.histogram(
         filtered,
@@ -2674,12 +2591,21 @@ def update_kidney_overview(selected_age_group, min_age):
             "title": "Correlation"
         }
     )
+    pie_styled = format_chart_diab(pie_fig)
+    for trace in pie_styled.data:
+        if trace.type == "pie":
+            trace.textposition = "outside"
+            trace.textinfo = "percent+label"
+            trace.textfont = {"color": "#F8FAFC", "size": 13}
+            if hasattr(trace, "outsidetextfont"):
+                trace.outsidetextfont = {"color": "#F8FAFC", "size": 13}
     return (
         patients,
         ckd_rate,
         average_age,
         average_creatinine,
-        format_chart_diab(pie_fig),
+
+        format_chart_diab(pie_styled),
         format_chart_diab(hist_fig),
         format_chart_diab(scatter_fig),
         format_chart_diab(count_fig),
