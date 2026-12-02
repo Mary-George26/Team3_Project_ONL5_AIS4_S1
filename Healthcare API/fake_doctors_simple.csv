@@ -1,0 +1,13 @@
+﻿doctor_id,doctor_name,specialty,clinic_name,working_days
+D001,Dr. Ahmed Samir,Cardiology,Heart & Vascular Clinic,"Saturday, Monday, Wednesday"
+D002,Dr. Mariam Adel,Cardiology,Heart & Vascular Clinic,"Sunday, Tuesday, Thursday"
+D003,Dr. Mina Fawzy,Cardiology,Heart & Vascular Clinic,"Saturday, Tuesday, Thursday"
+D004,Dr. Salma Nabil,Endocrinology,Diabetes & Endocrine Clinic,"Saturday, Monday, Wednesday"
+D005,Dr. Peter Magdy,Endocrinology,Diabetes & Endocrine Clinic,"Sunday, Tuesday, Thursday"
+D006,Dr. Nourhan Tarek,Endocrinology,Diabetes & Endocrine Clinic,"Saturday, Wednesday, Thursday"
+D007,Dr. George Hany,Nephrology,Kidney Care Clinic,"Saturday, Monday, Wednesday"
+D008,Dr. Rana Mahmoud,Nephrology,Kidney Care Clinic,"Sunday, Tuesday, Thursday"
+D009,Dr. Youssef Emad,Nephrology,Kidney Care Clinic,"Saturday, Tuesday, Thursday"
+D010,Dr. Karim Wael,Orthopedics,Orthopedic Clinic,"Saturday, Monday, Wednesday"
+D011,Dr. Mariam Sherif,Orthopedics,Orthopedic Clinic,"Sunday, Tuesday, Thursday"
+D012,Dr. Fady Sameh,Orthopedics,Orthopedic Clinic,"Saturday, Wednesday, Thursday"
