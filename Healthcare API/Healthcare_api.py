@@ -10,9 +10,18 @@ from fastapi.responses import FileResponse
 # 1. LOAD SAVED DIABETES MODEL
 # ============================================================
 # --- Dataset 1: Heart Disease ---
+BASE_DIR = Path.cwd() 
+HEART_MODEL_FILE = BASE_DIR / "cardio_logreg_full_features.joblib"
+if not HEART_MODEL_FILE.exists():
+    raise FileNotFoundError(f"Heart model file not found: {HEART_MODEL_FILE}")
+heart_package = joblib.load(HEART_MODEL_FILE)
+heart_model = heart_package["model"]
+HEART_FEATURES = heart_package["features"]
+HEART_MODEL_NAME = heart_package.get("model_name", "Logistic Regression")
+print("Heart model loaded successfully!")
+print("Heart features:", HEART_FEATURES)
 
 # --- Dataset 2: Diabetes ---
-BASE_DIR = Path(__file__).resolve().parent
 MODEL_DIR = BASE_DIR / "diabetes_model_outputs"
 MODEL_FILE = MODEL_DIR / "best_diabetes_model.joblib"
 
@@ -118,12 +127,25 @@ def health_check():
 @app.get("/app", response_class=FileResponse)
 def patient_interface():
     return FileResponse(
-        BASE_DIR / "diabetes_frontend.html"
+        BASE_DIR / "Healthcare_frontend.html"
     )
 # ============================================================
 # 5. PATIENT INPUT SCHEMA
 # ============================================================
 # --- Dataset 1: Heart Disease ---
+class HeartPatient(BaseModel):
+    gender: int = Field(ge=1, le=2)
+    age_years: float = Field(ge=0, le=100)
+    height: float = Field(gt=0, le=250)
+    weight: float = Field(gt=0, le=300)
+    ap_hi: float = Field(gt=0, le=300)
+    ap_lo: float = Field(gt=0, le=200)
+    cholesterol: int = Field(ge=1, le=3)
+    gluc: int = Field(ge=1, le=3)
+    smoke: int = Field(ge=0, le=1)
+    alco: int = Field(ge=0, le=1)
+    active: int = Field(ge=0, le=1)
+
 # --- Dataset 2: Diabetes ---
 class DiabetesPatient(BaseModel):
     gender: str
@@ -163,6 +185,53 @@ class KidneyPatient(BaseModel):
 # 6. DIABETES PREDICTION ENDPOINT
 # ============================================================
 # --- Dataset 1: Heart Disease ---
+@app.post("/predict/heart")
+def predict_heart(patient: HeartPatient):
+    height = patient.height
+    weight = patient.weight
+    if height < 140:
+        height = float("nan")
+    if pd.isna(height):
+        bmi = float("nan")
+    else:
+        bmi = weight / ((height / 100) ** 2)
+    patient_data = pd.DataFrame([{
+        "gender": patient.gender,
+        "height": height,
+        "weight": weight,
+        "ap_hi": patient.ap_hi,
+        "ap_lo": patient.ap_lo,
+        "cholesterol": patient.cholesterol,
+        "gluc": patient.gluc,
+        "smoke": patient.smoke,
+        "alco": patient.alco,
+        "active": patient.active,
+        "age_years": patient.age_years,
+        "bmi": bmi,
+    }])
+    patient_data = patient_data[HEART_FEATURES]
+    prediction = int(
+        heart_model.predict(patient_data)[0]
+    )
+    probability = float(
+        heart_model.predict_proba(patient_data)[0, 1]
+    )
+    return {
+        "model": HEART_MODEL_NAME,
+        "prediction": (
+            "Heart Disease"
+            if prediction == 1
+            else "No Heart Disease"
+        ),
+        "prediction_code": prediction,
+        "probability": round(probability, 4),
+        "bmi": (
+            round(float(bmi), 2)
+            if not pd.isna(bmi)
+            else None
+        ),
+    }
+
 # --- Dataset 2: Diabetes ---
 @app.post("/predict")
 def predict_diabetes(patient: DiabetesPatient):
