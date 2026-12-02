@@ -5,12 +5,18 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 import pandas as pd
 from fastapi.responses import FileResponse
+import cv2
+import numpy as np
+from fastapi import UploadFile, File
+from tensorflow.keras.models import load_model, model_from_json
+import json
+
 
 # ============================================================
 # 1. LOAD SAVED DIABETES MODEL
 # ============================================================
 # --- Dataset 1: Heart Disease ---
-BASE_DIR = Path.cwd() 
+BASE_DIR = Path(__file__).resolve().parent
 HEART_MODEL_FILE = BASE_DIR / "cardio_logreg_full_features.joblib"
 if not HEART_MODEL_FILE.exists():
     raise FileNotFoundError(f"Heart model file not found: {HEART_MODEL_FILE}")
@@ -90,6 +96,37 @@ print("CKD features:", CKD_FEATURES)
 print("CKD categories:", CKD_ALLOWED_CATEGORIES)
 print("CKD classes:", CKD_CLASSES)
 
+# --- Dataset 4: Bone Fracture Classification ---
+# Load saved fracture model from extracted .keras folder
+FRACTURE_MODEL_DIR = BASE_DIR / "fracture_cnn_model.keras"
+CONFIG_FILE = FRACTURE_MODEL_DIR / "config.json"
+WEIGHTS_FILE = FRACTURE_MODEL_DIR / "model.weights.h5"
+
+if not CONFIG_FILE.exists() or not WEIGHTS_FILE.exists():
+    raise FileNotFoundError(
+        f"Missing config.json or model.weights.h5 inside: {FRACTURE_MODEL_DIR}"
+    )
+
+with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+    config_data = json.load(f)
+
+# في بعض ملفات Keras 3 يكون شكل الموديل داخل مفتاح "config" أو كـ JSON مباشرة
+model_json_str = json.dumps(config_data)
+fracture_model = model_from_json(model_json_str)
+fracture_model.load_weights(WEIGHTS_FILE)
+
+# Image preprocessing settings
+IMG_SIZE = 60
+
+# Class names
+FRACTURE_CATEGORIES = ["fractured", "not fractured"]
+
+print("Fracture model loaded successfully!")
+print("Model input shape:", fracture_model.input_shape)
+print("Model output shape:", fracture_model.output_shape)
+print("Image size:", IMG_SIZE)
+print("Classes:", FRACTURE_CATEGORIES)
+
 # ============================================================
 # 2. CREATE FASTAPI APP
 # ============================================================
@@ -120,6 +157,8 @@ def health_check():
         "status": "healthy",
         "diabetes_model_loaded": diabetes_model is not None,
         "kidney_model_loaded": ckd_model is not None,
+        "fracture_model_loaded": fracture_model is not None,
+
     }
 # ============================================================
 # PATIENT INTERFACE
@@ -352,4 +391,64 @@ def predict_kidney(patient: KidneyPatient):
         "no_ckd_probability": round(
             1 - ckd_probability, 4
         ),
+    }
+
+# --- Dataset 4: Bone Fracture Classification ---
+@app.post("/predict/fracture")
+async def predict_fracture(file: UploadFile = File(...)):
+
+    # 1. READ UPLOADED IMAGE
+    image_bytes = await file.read()
+    image_array = np.frombuffer(
+        image_bytes,
+        dtype=np.uint8
+    )
+    image = cv2.imdecode(
+        image_array,
+        cv2.IMREAD_COLOR
+    )
+    # 2. VALIDATE IMAGE
+    if image is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid image file"
+        )
+    # 3. PREPROCESS IMAGE
+    image = cv2.resize(
+        image,
+        (IMG_SIZE, IMG_SIZE)
+    )
+    image = image / 255.0
+    image = np.expand_dims(
+        image,
+        axis=0
+    )
+    # 4. MODEL PREDICTION
+    probabilities = fracture_model.predict(
+        image,
+        verbose=0
+    )[0]
+    prediction_index = int(
+        np.argmax(probabilities)
+    )
+    confidence = float(
+        probabilities[prediction_index]
+    )
+    prediction_label = FRACTURE_CATEGORIES[
+        prediction_index
+    ]
+    # 5. RETURN RESPONSE
+    return {
+        "model": "CNN",
+        "prediction": prediction_label,
+        "prediction_code": prediction_index,
+        "confidence": round(confidence, 4),
+        "probabilities": {
+            FRACTURE_CATEGORIES[0]: round(
+                float(probabilities[0]), 4
+            ),
+            FRACTURE_CATEGORIES[1]: round(
+                float(probabilities[1]), 4
+            ),
+        }
     }
