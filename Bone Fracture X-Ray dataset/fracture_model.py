@@ -11,17 +11,17 @@ datadir = "."
 folders = ["train", "val", "test"]
 categories = ["fractured", "not fractured"]
 
-for folder in folders: #بحسب عدد الصور 
+for folder in folders: 
     print("\n", folder)
 
     for category in categories:
-        path = os.path.join(datadir, folder, category) #بوصل للفولدر اللى فى الصور
+        path = os.path.join(datadir, folder, category) 
 
         images = os.listdir(path) 
 
         print(category, ":", len(images))
 
-#storing الصور بعد الresize
+
 training_data = []
 testing_data = []
 validation_data = []
@@ -31,16 +31,16 @@ img_size = 60
 # training data
 for category in categories:
     path = os.path.join(datadir, "train", category)
-    class_num = categories.index(category) #تحويل اسم الصوره الى رقم ك class label 
+    class_num = categories.index(category)
 
     for img in os.listdir(path):
-        try:   #بيتعامل مع اليرور من غير مايوقف 
+        try:
             img_array = cv2.imread(os.path.join(path, img))
             if img_array is None:
                 continue
 
-            new_array = cv2.resize(img_array, (img_size, img_size)) # بوحد ابعاد الصوره قبل ال cnn
-            training_data.append([new_array, class_num]) # بحفظ الصوره وال label بتعها مع بعض
+            new_array = cv2.resize(img_array, (img_size, img_size)) 
+            training_data.append([new_array, class_num]) 
 
         except Exception as e:
             print(e)
@@ -86,12 +86,9 @@ print("validation images:", len(validation_data))
 len(training_data)
 
 # training data
-X_train = np.array([i[0] for i in training_data]) # بحول الداتا ل numpy array 
-                                                  #عشان الصور عباره عن matrix من الارقام ال pixels
-                                                  # باستخرج الصور اللى label بتاعها 0 فى ال  x-train 
+X_train = np.array([i[0] for i in training_data]) 
 
-y_train = np.array([i[1] for i in training_data])# بحول الداتا ل numpy array 
-                                                 # باستخرج الصور اللى label بتاعها 1 فى ال  y-train
+y_train = np.array([i[1] for i in training_data])
 
 # testing data
 X_test = np.array([i[0] for i in testing_data])
@@ -109,8 +106,7 @@ print("Train classes:", np.unique(y_train, return_counts=True))
 print("Validation classes:", np.unique(y_val, return_counts=True))
 print("Test classes:", np.unique(y_test, return_counts=True))
 
-X_train = X_train / 255.0    #بحول البيكسل الى نطاق من 0الى 1
-X_test = X_test / 255.0
+X_train = X_train / 255.0    
 X_val = X_val / 255.0
 
 print("X_train shape:", X_train.shape)
@@ -138,51 +134,22 @@ from tensorflow.keras.layers import Dense, Conv2D, MaxPool2D, Flatten
 model = Sequential()
 
 model.add(Conv2D(filters=32, kernel_size=5, strides=(1, 1), padding='same', activation='relu', input_shape=(img_size, img_size, 3)))
-#filters=32عدد الفلتر بيطلع معلومات وخصائص الصوره 
-#kernel_size=5 حجم الفلتر 5*5    
-#strides=(1, 1) عدد الخطوات اللى بيتحرك بيها الفلتر على الصوره  
-#padding='same'  لو الصوره صغيره بيضيف بيكسلات عشان يقدر يطبق الفلتر على كل الصوره  
-# activation  تضيف للموديل القدرة على انه يتعلم العلاقات غير الخطي
-# 'relu'  تحول أي قيمة سالبة إلى صفر، وتسيب القيم الموجبة زاى ما هي
 model.add(MaxPool2D(pool_size=(2, 2), strides=(2, 2), padding="valid"))
-#Maxpooling بتقلل ابعاد ال feature maps  وتحتفظ اكبر قيمه فى كل مريع من الصوره
-#pool_size=(2, 2) حجم المربع اللى بيختاره عشان يختار اكبر قيمه فيه
-#strides=(2,2) عدد الخطوات اللى بيتحرك بيها المربع  على الصوره
 model.add(Conv2D(filters=64, kernel_size=5, strides=(1, 1), padding='same', activation='relu'))
 model.add(MaxPool2D(pool_size=(2, 2), strides=(2, 2), padding="valid"))
 model.add(Conv2D(filters=128, kernel_size=5, strides=(1, 1), padding='same', activation='relu'))
 model.add(MaxPool2D(pool_size=(2, 2), strides=(2, 2), padding="valid"))
-#علشان الموديل يفهم تفاصيل الصورة بشكل تدريجي وياخد معلومات الطبقه اللى قبلها ويفهم تفاصيل اكتر 
-#يبنزود الفلتر عشان بندي الطبقات الأعمق فلاتر أكتر علشان تقدر تتعلم أنواع أكتر من الخصائص
-#الـ MaxPooling بعد كل Conv2D فبيقلل الأبعاد علشان حجم البيانات ما يفضلش كبير
 model.add(Flatten())
-#البيانات بتكون عبارة عن مجموعة Feature Maps، يعني مصفوفات متعددة 
-#لكن طبقات Dense محتاجة تستقبل البيانات في صورة vector واحد
-#Flatten بيحول الـ Feature Maps دي صف واحد عشان يقدر يدخلها في طبقة Dense
 model.add(Dense(64, activation='relu'))
 model.add(Dense(32, activation='relu'))
-#الـ Dense هي طبقة بتاخد الخصائص اللي الموديل طلعها  من الصورة، ويبدأ يتعلم إزاي يستخدم الخصائص دي علشان تحدد الصورة فيها كسر ولا لأ
-#كل Neuron من الـ 64 بتستقبل المعلومات اللي جاية من طبقة Flatten، وتعمل عليها حسابات، وتطلع ناتج
-#بعد الحسابات، الناتج بيعدي على دالة التنشيط Activation Function
 model.add(Dense(2, activation='softmax'))
-#أول neuron مسؤول عن fractured
-#تانى  neuron مسؤول عن not fractured 
-#والـ softmax بتحول النواتج لاحتمالات، والموديل بيختار الفئة ليها الاحتمال الأكبر.
 model.compile(loss='sparse_categorical_crossentropy', optimizer='adam', metrics=['accuracy'])
-# loss بتحسب الفرق بين توقعات الموديل والنتائج الحقيقية.
-# استخدمنا sparse_categorical_crossentropy لأن الـ labels عندنا أرقام (0 و 1)
-
-# optimizer مسؤول عن تعديل الـ weights ,لتقليل loss
-# adam algorithm اللى بيتحسن ال weights 
-# training the model
-
 history = model.fit(
     X_train,
     y_train,
     epochs=10,
     validation_data=(X_val, y_val)
 )
-
 
 # evaluate training data
 train_loss, train_accuracy = model.evaluate(X_train, y_train)
