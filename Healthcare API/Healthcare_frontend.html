@@ -362,6 +362,87 @@
       color: var(--text);
     }
 
+    /* DOCTORS & APPOINTMENTS SECTION */
+    .doctors-section {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .doctors-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .doctors-header h4 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .specialty-pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+    }
+
+    .doctor-card {
+      background: rgba(7, 13, 23, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+
+    .doctor-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .doctor-meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .slots-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .slot-chip {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      background: var(--card-elevated);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: #e2e8f0;
+    }
+
+    .no-slots-note {
+      font-size: 13px;
+      color: var(--muted);
+      background: rgba(7, 13, 23, 0.55);
+      border: 1px dashed rgba(148, 163, 184, 0.2);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
     .error-box {
       background: var(--danger-bg);
       border: 1px solid var(--danger-border);
@@ -572,7 +653,7 @@
                 <label for="Red_Blood_Cells">Red Blood Cells</label>
                 <select id="Red_Blood_Cells" name="Red_Blood_Cells" required>
                   <option value="normal">normal</option>
-                  <option value="anormal">anormal</option>
+                  <option value="anormal">abnormal</option>
                 </select>
               </div>
 
@@ -580,31 +661,31 @@
                 <label for="Pus_Cells">Pus Cells</label>
                 <select id="Pus_Cells" name="Pus_Cells" required>
                   <option value="normal">normal</option>
-                  <option value="anormal">anormal</option>
+                  <option value="anormal">abnormal</option>
                 </select>
               </div>
 
               <div class="field">
                 <label for="Pus_Cell_Clumps">Pus Cell Clumps</label>
                 <select id="Pus_Cell_Clumps" name="Pus_Cell_Clumps" required>
-                  <option value="ausente">ausente</option>
-                  <option value="presente">presente</option>
+                  <option value="ausente">absent</option>
+                  <option value="presente">present</option>
                 </select>
               </div>
 
               <div class="field">
                 <label for="Bacteria">Bacteria</label>
                 <select id="Bacteria" name="Bacteria" required>
-                  <option value="ausente">ausente</option>
-                  <option value="presente">presente</option>
+                  <option value="ausente">absent</option>
+                  <option value="presente">present</option>
                 </select>
               </div>
 
               <div class="field">
                 <label for="Appetite">Appetite</label>
                 <select id="Appetite" name="Appetite" required>
-                  <option value="bueno">bueno</option>
-                  <option value="bajo">bajo</option>
+                  <option value="bueno">good</option>
+                  <option value="bajo">poor</option>
                 </select>
               </div>
             </div>
@@ -618,8 +699,8 @@
               <div class="field">
                 <label for="heart_gender">Gender</label>
                 <select id="heart_gender" name="gender" required>
-                  <option value="1">Female</option>
-                  <option value="2">Male</option>
+                  <option value="1">Female (1)</option>
+                  <option value="2">Male (2)</option>
                 </select>
               </div>
 
@@ -651,42 +732,42 @@
               <div class="field">
                 <label for="cholesterol">Cholesterol</label>
                 <select id="cholesterol" name="cholesterol" required>
-                  <option value="1">Normal</option>
-                  <option value="2">Above Normal</option>
-                  <option value="3">Well Above Normal</option>
+                  <option value="1">Normal (1)</option>
+                  <option value="2">Above Normal (2)</option>
+                  <option value="3">Well Above Normal (3)</option>
                 </select>
               </div>
 
               <div class="field">
                 <label for="gluc">Glucose</label>
                 <select id="gluc" name="gluc" required>
-                  <option value="1">Normal</option>
-                  <option value="2">Above Normal</option>
-                  <option value="3">Well Above Normal</option>
+                  <option value="1">Normal (1)</option>
+                  <option value="2">Above Normal (2)</option>
+                  <option value="3">Well Above Normal (3)</option>
                 </select>
               </div>
 
               <div class="field">
                 <label for="smoke">Smoking</label>
                 <select id="smoke" name="smoke" required>
-                  <option value="0">No</option>
-                  <option value="1">Yes</option>
+                  <option value="0">No (0)</option>
+                  <option value="1">Yes (1)</option>
                 </select>
               </div>
 
               <div class="field">
                 <label for="alco">Alcohol</label>
                 <select id="alco" name="alco" required>
-                  <option value="0">No</option>
-                  <option value="1">Yes</option>
+                  <option value="0">No (0)</option>
+                  <option value="1">Yes (1)</option>
                 </select>
               </div>
 
               <div class="field">
                 <label for="active">Physical Activity</label>
                 <select id="active" name="active" required>
-                  <option value="1">Yes</option>
-                  <option value="0">No</option>
+                  <option value="1">Yes (1)</option>
+                  <option value="0">No (0)</option>
                 </select>
               </div>
             </div>
@@ -801,6 +882,77 @@
         '<p class="result-placeholder">Fill in the patient details or upload an X-ray image and submit to see the model prediction.</p>';
     }
 
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderDoctorsSection(data) {
+      const specialty = data.recommended_specialty;
+      const doctors = Array.isArray(data.doctors) ? data.doctors : [];
+
+      if (!specialty && doctors.length === 0) {
+        return "";
+      }
+
+      const specialtyBadge = specialty
+        ? `<span class="specialty-pill">Specialty: ${escapeHtml(specialty)}</span>`
+        : "";
+
+      if (doctors.length === 0) {
+        return `
+          <div class="doctors-section">
+            <div class="doctors-header">
+              <h4>Recommended Specialists &amp; Slots</h4>
+              ${specialtyBadge}
+            </div>
+            <div class="no-slots-note">
+              No upcoming available appointment slots found${specialty ? ` for ${escapeHtml(specialty)}` : ""}.
+            </div>
+          </div>
+        `;
+      }
+
+      const doctorCardsHtml = doctors
+        .map((doc) => {
+          const slots = Array.isArray(doc.available_appointments)
+            ? doc.available_appointments
+            : [];
+
+          const slotsHtml =
+            slots.length > 0
+              ? slots
+                  .map(
+                    (s) =>
+                      `<span class="slot-chip">${escapeHtml(s.appointment_date)} · ${escapeHtml(s.appointment_time)}</span>`
+                  )
+                  .join("")
+              : `<span class="doctor-meta">No slots listed</span>`;
+
+          return `
+            <div class="doctor-card">
+              <div class="doctor-name">${escapeHtml(doc.doctor_name)} <span style="color: var(--muted); font-weight: 500; font-size: 12px;">(#${escapeHtml(doc.doctor_id)})</span></div>
+              <div class="doctor-meta">${escapeHtml(doc.specialty || specialty || "")} • Working days: ${escapeHtml(doc.working_days || "N/A")}</div>
+              <div class="slots-list">${slotsHtml}</div>
+            </div>
+          `;
+        })
+        .join("");
+
+      return `
+        <div class="doctors-section">
+          <div class="doctors-header">
+            <h4>Recommended Specialists &amp; Slots</h4>
+            ${specialtyBadge}
+          </div>
+          ${doctorCardsHtml}
+        </div>
+      `;
+    }
+
     diabetesForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const submitBtn = document.getElementById("diabetes-submit-btn");
@@ -827,7 +979,7 @@
         const data = await response.json();
 
         if (!response.ok) {
-          resultContainer.innerHTML = `<div class="error-box">Error: ${JSON.stringify(data.detail || data, null, 2)}</div>`;
+          resultContainer.innerHTML = `<div class="error-box">Error: ${escapeHtml(JSON.stringify(data.detail || data, null, 2))}</div>`;
           return;
         }
 
@@ -836,27 +988,32 @@
 
         resultContainer.innerHTML = `
           <div class="result-box ${isPositive ? "result-positive" : "result-negative"}">
-            <div class="badge">${data.model}</div>
-            <h3 class="prediction-title">${data.prediction}</h3>
+            <div class="badge">${escapeHtml(data.model)}</div>
+            <h3 class="prediction-title">${escapeHtml(data.prediction)}</h3>
             <div>Estimated Diabetes Probability: <strong>${probPercent}</strong></div>
             <div class="metrics">
               <div class="metric">
                 <span>Probability Score</span>
-                <strong>${data.probability}</strong>
+                <strong>${escapeHtml(data.probability)}</strong>
               </div>
               <div class="metric">
                 <span>Risk Score</span>
-                <strong>${data.risk_score}</strong>
+                <strong>${escapeHtml(data.risk_score)}</strong>
               </div>
               <div class="metric">
                 <span>Threshold</span>
-                <strong>${data.threshold}</strong>
+                <strong>${escapeHtml(data.threshold)}</strong>
+              </div>
+              <div class="metric">
+                <span>Recommended Specialty</span>
+                <strong>${escapeHtml(data.recommended_specialty || "None")}</strong>
               </div>
             </div>
+            ${renderDoctorsSection(data)}
           </div>
         `;
       } catch (err) {
-        resultContainer.innerHTML = `<div class="error-box">Network error: ${err.message}</div>`;
+        resultContainer.innerHTML = `<div class="error-box">Network error: ${escapeHtml(err.message)}</div>`;
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = "Predict Diabetes Risk";
@@ -900,32 +1057,33 @@
         const data = await response.json();
 
         if (!response.ok) {
-          resultContainer.innerHTML = `<div class="error-box">Error: ${JSON.stringify(data.detail || data, null, 2)}</div>`;
+          resultContainer.innerHTML = `<div class="error-box">Error: ${escapeHtml(JSON.stringify(data.detail || data, null, 2))}</div>`;
           return;
         }
 
-        const isPositive = data.prediction === "CKD";
+        const isPositive = data.prediction === "CKD" || data.prediction_code === 1;
         const probPercent = (data.ckd_probability * 100).toFixed(2) + "%";
 
         resultContainer.innerHTML = `
           <div class="result-box ${isPositive ? "result-positive" : "result-negative"}">
-            <div class="badge">${data.model}</div>
-            <h3 class="prediction-title">${data.prediction}</h3>
+            <div class="badge">${escapeHtml(data.model)}</div>
+            <h3 class="prediction-title">${escapeHtml(data.prediction)}</h3>
             <div>Estimated CKD Probability: <strong>${probPercent}</strong></div>
             <div class="metrics">
               <div class="metric">
                 <span>CKD Probability</span>
-                <strong>${data.ckd_probability}</strong>
+                <strong>${escapeHtml(data.ckd_probability)}</strong>
               </div>
               <div class="metric">
                 <span>No CKD Probability</span>
-                <strong>${data.no_ckd_probability}</strong>
+                <strong>${escapeHtml(data.no_ckd_probability)}</strong>
               </div>
             </div>
+            ${renderDoctorsSection(data)}
           </div>
         `;
       } catch (err) {
-        resultContainer.innerHTML = `<div class="error-box">Network error: ${err.message}</div>`;
+        resultContainer.innerHTML = `<div class="error-box">Network error: ${escapeHtml(err.message)}</div>`;
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = "Predict CKD Risk";
@@ -961,7 +1119,7 @@
         const data = await response.json();
 
         if (!response.ok) {
-          resultContainer.innerHTML = `<div class="error-box">Error: ${JSON.stringify(data.detail || data, null, 2)}</div>`;
+          resultContainer.innerHTML = `<div class="error-box">Error: ${escapeHtml(JSON.stringify(data.detail || data, null, 2))}</div>`;
           return;
         }
 
@@ -970,23 +1128,24 @@
 
         resultContainer.innerHTML = `
           <div class="result-box ${isPositive ? "result-positive" : "result-negative"}">
-            <div class="badge">${data.model}</div>
-            <h3 class="prediction-title">${data.prediction}</h3>
+            <div class="badge">${escapeHtml(data.model)}</div>
+            <h3 class="prediction-title">${escapeHtml(data.prediction)}</h3>
             <div>Estimated Heart Disease Probability: <strong>${probPercent}</strong></div>
             <div class="metrics">
               <div class="metric">
                 <span>Probability Score</span>
-                <strong>${data.probability}</strong>
+                <strong>${escapeHtml(data.probability)}</strong>
               </div>
               <div class="metric">
                 <span>Calculated BMI</span>
-                <strong>${data.bmi ?? "N/A"}</strong>
+                <strong>${escapeHtml(data.bmi ?? "N/A")}</strong>
               </div>
             </div>
+            ${renderDoctorsSection(data)}
           </div>
         `;
       } catch (err) {
-        resultContainer.innerHTML = `<div class="error-box">Network error: ${err.message}</div>`;
+        resultContainer.innerHTML = `<div class="error-box">Network error: ${escapeHtml(err.message)}</div>`;
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = "Predict Heart Disease Risk";
@@ -1016,33 +1175,34 @@
         const data = await response.json();
 
         if (!response.ok) {
-          resultContainer.innerHTML = `<div class="error-box">Error: ${JSON.stringify(data.detail || data, null, 2)}</div>`;
+          resultContainer.innerHTML = `<div class="error-box">Error: ${escapeHtml(JSON.stringify(data.detail || data, null, 2))}</div>`;
           return;
         }
 
-        const isFractured = data.prediction === "fractured";
+        const isFractured = data.prediction === "fractured" || data.prediction_code === 0;
         const confPercent = (data.confidence * 100).toFixed(2) + "%";
         const probs = data.probabilities || {};
 
         resultContainer.innerHTML = `
           <div class="result-box ${isFractured ? "result-positive" : "result-negative"}">
-            <div class="badge">${data.model}</div>
-            <h3 class="prediction-title">${data.prediction}</h3>
+            <div class="badge">${escapeHtml(data.model)}</div>
+            <h3 class="prediction-title">${escapeHtml(data.prediction)}</h3>
             <div>Confidence: <strong>${confPercent}</strong></div>
             <div class="metrics">
               <div class="metric">
                 <span>fractured</span>
-                <strong>${probs["fractured"] ?? "N/A"}</strong>
+                <strong>${escapeHtml(probs["fractured"] ?? "N/A")}</strong>
               </div>
               <div class="metric">
                 <span>not fractured</span>
-                <strong>${probs["not fractured"] ?? "N/A"}</strong>
+                <strong>${escapeHtml(probs["not fractured"] ?? "N/A")}</strong>
               </div>
             </div>
+            ${renderDoctorsSection(data)}
           </div>
         `;
       } catch (err) {
-        resultContainer.innerHTML = `<div class="error-box">Network error: ${err.message}</div>`;
+        resultContainer.innerHTML = `<div class="error-box">Network error: ${escapeHtml(err.message)}</div>`;
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = "Classify Bone Fracture";

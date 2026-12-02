@@ -10,13 +10,60 @@ import numpy as np
 from fastapi import UploadFile, File
 from tensorflow.keras.models import load_model, model_from_json
 import json
+from datetime import date
 
 
 # ============================================================
 # 1. LOAD SAVED DIABETES MODEL
 # ============================================================
-# --- Dataset 1: Heart Disease ---
 BASE_DIR = Path(__file__).resolve().parent
+
+# -----FAKE DOCTORS AND APPOINTMENTS-------
+DOCTORS_FILE = BASE_DIR / "fake_doctors_simple.csv"
+APPOINTMENTS_FILE = BASE_DIR / "fake_appointments_simple.csv"
+doctors_df = pd.read_csv(DOCTORS_FILE)
+appointments_df = pd.read_csv(APPOINTMENTS_FILE)
+def get_doctors_and_slots(specialty):
+
+    # Get available future appointments
+    available_slots = appointments_df[
+        (appointments_df["status"] == "Available") &
+        (appointments_df["appointment_date"] >= date.today().isoformat())
+    ]
+
+    # Get doctors in the selected specialty
+    specialty_doctors = doctors_df[
+        doctors_df["specialty"] == specialty
+    ]
+
+    doctor_results = []
+
+    for _, doctor in specialty_doctors.iterrows():
+
+        doctor_slots = available_slots[
+            available_slots["doctor_id"] == doctor["doctor_id"]
+        ].sort_values(
+            ["appointment_date", "appointment_time"]
+        )
+
+        slots = doctor_slots[
+            ["appointment_date", "appointment_time"]
+        ].head(4).to_dict("records")
+
+        if not slots:
+            continue
+
+        doctor_results.append({
+            "doctor_id": doctor["doctor_id"],
+            "doctor_name": doctor["doctor_name"],
+            "specialty": doctor["specialty"],
+            "working_days": doctor["working_days"],
+            "available_appointments": slots
+        })
+
+    return doctor_results
+
+# --- Dataset 1: Heart Disease ---
 HEART_MODEL_FILE = BASE_DIR / "cardio_logreg_full_features.joblib"
 if not HEART_MODEL_FILE.exists():
     raise FileNotFoundError(f"Heart model file not found: {HEART_MODEL_FILE}")
@@ -255,6 +302,9 @@ def predict_heart(patient: HeartPatient):
     probability = float(
         heart_model.predict_proba(patient_data)[0, 1]
     )
+    doctors = []
+    if prediction == 1:
+        doctors = get_doctors_and_slots("Cardiology")
     return {
         "model": HEART_MODEL_NAME,
         "prediction": (
@@ -269,6 +319,10 @@ def predict_heart(patient: HeartPatient):
             if not pd.isna(bmi)
             else None
         ),
+        "recommended_specialty": (
+            "Cardiology" if prediction == 1 else None
+        ),
+        "doctors": doctors,
     }
 
 # --- Dataset 2: Diabetes ---
@@ -334,6 +388,9 @@ def predict_diabetes(patient: DiabetesPatient):
         patient_data
     )[0, 1]
     prediction = int(probability >= THRESHOLD)
+    doctors = []
+    if prediction == 1:
+        doctors = get_doctors_and_slots("Endocrinology")
     # 5. RETURN API RESPONSE
     return {
         "model": MODEL_NAME,
@@ -343,6 +400,10 @@ def predict_diabetes(patient: DiabetesPatient):
         "probability": round(float(probability), 4),
         "threshold": THRESHOLD,
         "risk_score": risk_score,
+        "recommended_specialty": (
+            "Endocrinology" if prediction == 1 else None
+        ),
+        "doctors": doctors,
     }
 
 # --- Dataset 3: Chronic Kidney Disease ---
@@ -380,6 +441,9 @@ def predict_kidney(patient: KidneyPatient):
         "CKD" if prediction_value == 1
         else "No CKD"
     )
+    doctors = []
+    if prediction_value == 1:
+        doctors = get_doctors_and_slots("Nephrology")
     # 6. RETURN RESPONSE
     return {
         "model": "Logistic Regression",
@@ -391,6 +455,10 @@ def predict_kidney(patient: KidneyPatient):
         "no_ckd_probability": round(
             1 - ckd_probability, 4
         ),
+        "recommended_specialty": (
+            "Nephrology" if prediction_value == 1 else None
+        ),
+        "doctors": doctors,
     }
 
 # --- Dataset 4: Bone Fracture Classification ---
@@ -437,6 +505,9 @@ async def predict_fracture(file: UploadFile = File(...)):
     prediction_label = FRACTURE_CATEGORIES[
         prediction_index
     ]
+    doctors = []
+    if prediction_label == "fractured":
+        doctors = get_doctors_and_slots("Orthopedics")
     # 5. RETURN RESPONSE
     return {
         "model": "CNN",
@@ -450,5 +521,11 @@ async def predict_fracture(file: UploadFile = File(...)):
             FRACTURE_CATEGORIES[1]: round(
                 float(probabilities[1]), 4
             ),
-        }
+        },
+        "recommended_specialty": (
+            "Orthopedics"
+            if prediction_label == "fractured"
+            else None
+        ),
+        "doctors": doctors,
     }
