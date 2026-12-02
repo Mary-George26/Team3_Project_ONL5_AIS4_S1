@@ -30,7 +30,6 @@ The application is organized into sections:
 # 1. IMPORT LIBRARIES
 # ============================================================
 from pathlib import Path
-
 import dash_bootstrap_components as dbc
 from dash import Dash, Input, Output, dcc, html
 import numpy as np
@@ -98,20 +97,190 @@ df_kidney = pd.read_csv(KIDNEY_FILE)
 # 3. TRAIN A BASIC CLASSIFICATION MODEL
 # ============================================================
 # --- Dataset 1: Heart Disease ---
-HEART_FEATURES = ["age_years", "gender", "cholesterol", "ap_hi", "ap_lo"]
-X_heart = df_heart[HEART_FEATURES]
-y_heart = df_heart["cardio"]
-X_train_h, X_test_h, y_train_h, y_test_h = train_test_split(
-    X_heart, y_heart, test_size=0.25, random_state=42, stratify=y_heart
+HEART_FULL_MODEL_PATH = Path(__file__).with_name(
+    "cardio_logreg_full_features.joblib"
 )
-scaler_heart = StandardScaler()
-X_train_h_scaled = scaler_heart.fit_transform(X_train_h)
-X_test_h_scaled = scaler_heart.transform(X_test_h)
-model_heart = LogisticRegression(max_iter=1000, random_state=42)
-model_heart.fit(X_train_h_scaled, y_train_h)
-heart_prob = model_heart.predict_proba(X_test_h_scaled)[:, 1]
-fpr_h, tpr_h, _ = roc_curve(y_test_h, heart_prob)
-auc_heart = roc_auc_score(y_test_h, heart_prob)
+
+heart_full_bundle = joblib.load(HEART_FULL_MODEL_PATH)
+
+model_heart_full = heart_full_bundle["model"]
+
+heart_full_features = heart_full_bundle["features"]
+HEART_DATA_PATH = Path(__file__).with_name("cardio_cleaned.csv")
+
+df_heart_full = pd.read_csv(HEART_DATA_PATH)
+
+df_heart_full = df_heart_full.drop(columns=[
+    "age",
+    "height_category",
+    "weight_category",
+    "ap_hi_category",
+    "ap_lo_category",
+    "ap_lo_original"
+])
+
+# Handle impossible height values exactly as in training
+df_heart_full.loc[
+    df_heart_full["height"] < 140, "height"
+] = np.nan
+
+# Calculate BMI
+df_heart_full["bmi"] = (
+    df_heart_full["weight"] /
+    (df_heart_full["height"] / 100) ** 2
+)
+
+# Use the exact feature order saved with the model
+X_heart_full = df_heart_full[heart_full_features]
+y_heart_full = df_heart_full["cardio"]
+
+# Same split settings used by your teammate
+X_train_full, X_test_full, y_train_full, y_test_full = train_test_split(
+    X_heart_full,
+    y_heart_full,
+    test_size=0.2,
+    random_state=42,
+    stratify=y_heart_full
+)
+
+# Predict probabilities using the new model
+heart_full_prob = model_heart_full.predict_proba(
+    X_test_full
+)[:, 1]
+
+# ROC curve and AUC for the new model
+fpr_heart_full, tpr_heart_full, _ = roc_curve(
+    y_test_full,
+    heart_full_prob
+)
+
+auc_heart_full = roc_auc_score(
+    y_test_full,
+    heart_full_prob
+)
+
+precision_curve_h, recall_curve_h, _ = precision_recall_curve(
+    y_test_full,
+    heart_full_prob
+)
+
+average_precision_h = average_precision_score(
+    y_test_full,
+    heart_full_prob
+)
+
+pr_fig_heart = px.line(
+    x=recall_curve_h,
+    y=precision_curve_h,
+    labels={
+        "x": "Recall",
+        "y": "Precision"
+    }
+)
+
+pr_fig_heart.update_traces(
+    line={"color": "#2ec4b6", "width": 3},
+    name=f"Average Precision = {average_precision_h:.3f}"
+)
+
+pr_fig_heart.update_layout(
+    title=f"Precision-Recall Curve (AP = {average_precision_h:.3f})",
+    showlegend=True
+)
+
+pr_fig_heart.update_xaxes(range=[0, 1])
+pr_fig_heart.update_yaxes(range=[0, 1.03])
+thresholds_h = np.linspace(0.05, 0.95, 19)
+threshold_results_h = []
+
+for t in thresholds_h:
+    pred_t = (heart_full_prob >= t).astype(int)
+    threshold_results_h.append({
+        "Threshold": t,
+        "Precision": precision_score(
+            y_test_full, pred_t, zero_division=0
+        ),
+        "Recall": recall_score(
+            y_test_full, pred_t, zero_division=0
+        ),
+        "F1 Score": f1_score(
+            y_test_full, pred_t, zero_division=0
+        )
+    })
+
+threshold_df_h = pd.DataFrame(threshold_results_h)
+threshold_fig_heart = px.line(
+    threshold_df_h,
+    x="Threshold",
+    y=["Precision", "Recall", "F1 Score"],
+    labels={
+        "Threshold": "Classification Threshold",
+        "value": "Score",
+        "variable": "Metric"
+    },
+    color_discrete_map={
+        "Precision": "#1f77b4",
+        "Recall": "#2ec4b6",
+        "F1 Score": "#f6a34d"
+    }
+)
+
+threshold_fig_heart.update_layout(
+    title="Performance Metrics Across Thresholds",
+    yaxis_range=[0, 1.03]
+)
+
+threshold_fig_heart.add_vline(
+    x=0.5,
+    line_dash="dash",
+    line_color="#ef476f",
+    annotation_text="Default Threshold"
+)
+heart_coefficients = model_heart_full.named_steps[
+    "model"
+].coef_[0]
+feature_importance_df_h = pd.DataFrame({
+    "Feature": heart_full_features,
+    "Coefficient": heart_coefficients
+})
+feature_importance_df_h["Importance"] = (
+    feature_importance_df_h["Coefficient"].abs()
+)
+feature_importance_df_h["Direction"] = np.where(
+    feature_importance_df_h["Coefficient"] >= 0,
+    "Positive",
+    "Negative"
+)
+feature_importance_df_h = (
+    feature_importance_df_h
+    .nlargest(10, "Importance")
+    .sort_values("Coefficient")
+)
+feature_importance_fig_h = px.bar(
+    feature_importance_df_h,
+    x="Coefficient",
+    y="Feature",
+    orientation="h",
+    color="Direction",
+    color_discrete_map={
+        "Positive": "#ef476f",
+        "Negative": "#1f77b4"
+    },
+    labels={
+        "Coefficient": "Standardized Coefficient",
+        "Feature": "Feature"
+    },
+    title="Top 10 Features Influencing the Model"
+)
+
+feature_importance_fig_h.update_layout(
+    showlegend=True
+)
+
+feature_importance_fig_h.update_xaxes(
+    zeroline=True,
+    zerolinewidth=2
+)
 
 # --- Dataset 2: Diabetes ---
 # 1. LOAD TEST PREDICTIONS
@@ -868,6 +1037,45 @@ overview_tab_heart = html.Div([
 
 ])
 model_tab_heart = html.Div([
+    # Heart Model Header
+    html.Div([
+        dbc.Row([
+            dbc.Col([
+                html.H4(
+                    "Cardiovascular Disease Prediction Model",
+                    className="fw-bold mb-1"
+                ),
+                html.P(
+                    "Logistic Regression Classifier",
+                    style={
+                        "fontSize": "13px",
+                        "color": MUTED_HEART,
+                        "marginBottom": 0
+                    }
+                ),
+            ], md=8),
+
+            dbc.Col([
+                html.Div(
+                    "LOGISTIC REGRESSION",
+                    className="text-center fw-bold",
+                    style={
+                        "backgroundColor": "#e8f4f3",
+                        "color": TEAL,
+                        "padding": "12px",
+                        "borderRadius": "10px",
+                        "fontSize": "12px",
+                        "letterSpacing": "0.5px"
+                    }
+                )
+            ], md=4),
+        ], align="center"),
+
+    ], style={
+        **PANEL_HEART,
+        "padding": "20px",
+        "marginBottom": "18px"
+    }),
     # Decision threshold
     html.Div([
         dbc.Row([
@@ -895,8 +1103,7 @@ model_tab_heart = html.Div([
     ]),
 
     html.P(
-        f"Metrics are calculated on the held-out test set. ROC-AUC = {auc_heart:.3f}. ROC-AUC does not depend on the selected threshold.",
-        style={"color": MUTED_HEART, "fontSize": "13px", "marginTop": "3px"}
+        f"Metrics are calculated on the held-out test set. ROC-AUC = {auc_heart_full:.3f}. ROC-AUC does not depend on the selected threshold."
     ),
 
     # Evaluation charts
@@ -906,6 +1113,38 @@ model_tab_heart = html.Div([
     ]),
     dbc.Row([
         dbc.Col(chart_panel_heart("Predicted Probabilities", "Predicted probabilities grouped by actual outcome", "heart-prob-hist"), className="mb-3"),
+    ]),
+    dbc.Row([
+        dbc.Col(
+            chart_panel_heart(
+                "Precision-Recall Curve",
+                "Precision versus Recall for different classification thresholds",
+                "heart-pr-curve"
+            ),
+            lg=6,
+            className="mb-3"
+        ),
+
+        dbc.Col(
+            chart_panel_heart(
+                "Threshold Analysis",
+                "Performance metrics across different classification thresholds",
+                "heart-threshold-analysis"
+            ),
+            lg=6,
+            className="mb-3"
+        ),
+    ]),
+
+    dbc.Row([
+        dbc.Col(
+            chart_panel_heart(
+                "Feature Importance",
+                "Top features based on Logistic Regression coefficients",
+                "heart-feature-importance"
+            ),
+            className="mb-3"
+        ),
     ]),
 ])
 heart_full_tab = html.Div([
@@ -2620,7 +2859,6 @@ def update_kidney_overview(selected_age_group, min_age):
 # ============================================================
 # 7. CALLBACK 2: UPDATE THE MODEL EVALUATION TAB
 # ============================================================
-
 # --- Dataset 1: Heart Disease ---
 @app.callback(
     Output("heart-accuracy-kpi", "children"),
@@ -2630,21 +2868,41 @@ def update_kidney_overview(selected_age_group, min_age):
     Output("heart-confusion-heatmap", "figure"),
     Output("heart-roc-line", "figure"),
     Output("heart-prob-hist", "figure"),
+    Output("heart-pr-curve", "figure"),
+    Output("heart-threshold-analysis", "figure"),
+    Output("heart-feature-importance", "figure"),
     Input("heart-threshold-slider", "value"),
 )
 def update_model_heart(threshold):
 
-    # Convert probabilities into predictions using selected threshold (Heart Model)
-    predictions = (heart_prob >= threshold).astype(int)
+    predictions = (
+        heart_full_prob >= threshold
+    ).astype(int)
 
-    # Calculate evaluation metrics
-    accuracy = accuracy_score(y_test_h, predictions)
-    precision = precision_score(y_test_h, predictions, zero_division=0)
-    recall = recall_score(y_test_h, predictions, zero_division=0)
-    f1 = f1_score(y_test_h, predictions, zero_division=0)
+    accuracy = accuracy_score(
+        y_test_full, predictions
+    )
 
-    # Confusion Matrix
-    matrix = confusion_matrix(y_test_h, predictions, labels=[0, 1])
+    precision = precision_score(
+        y_test_full, predictions,
+        zero_division=0
+    )
+
+    recall = recall_score(
+        y_test_full, predictions,
+        zero_division=0
+    )
+
+    f1 = f1_score(
+        y_test_full, predictions,
+        zero_division=0
+    )
+
+    matrix = confusion_matrix(
+        y_test_full,
+        predictions,
+        labels=[0, 1]
+    )
 
     confusion_fig = px.imshow(
         matrix,
@@ -2665,8 +2923,8 @@ def update_model_heart(threshold):
 
     # ROC Curve
     roc_fig = px.line(
-        x=fpr_h,
-        y=tpr_h,
+        x=fpr_heart_full,
+        y=tpr_heart_full,
         labels={
             "x": "False Positive Rate",
             "y": "True Positive Rate"
@@ -2675,7 +2933,7 @@ def update_model_heart(threshold):
 
     roc_fig.update_traces(
         line={"color": BLUE, "width": 3},
-        name=f"ROC-AUC = {auc_heart:.3f}"
+        name=f"ROC-AUC = {auc_heart_full:.3f}"
     )
 
     roc_fig.add_scatter(
@@ -2691,8 +2949,8 @@ def update_model_heart(threshold):
 
     # Predicted Probability Distribution
     test_df = pd.DataFrame({
-        "Predicted Probability": heart_prob,
-        "Actual Outcome": y_test_h.map({
+        "Predicted Probability": heart_full_prob,
+        "Actual Outcome": y_test_full.map({
             0: "No Cardiovascular Disease",
             1: "Cardiovascular Disease"
         }).to_numpy(),
@@ -2716,6 +2974,34 @@ def update_model_heart(threshold):
         annotation_position="top"
     )
 
+    threshold_fig = px.line(
+        threshold_df_h,
+        x="Threshold",
+        y=["Precision", "Recall", "F1 Score"],
+        labels={
+            "Threshold": "Classification Threshold",
+            "value": "Score",
+            "variable": "Metric"
+        },
+        color_discrete_map={
+            "Precision": BLUE,
+            "Recall": TEAL,
+            "F1 Score": "#f6a34d"
+        }
+    )
+
+    threshold_fig.update_layout(
+        title="Performance Metrics Across Thresholds",
+        yaxis_range=[0, 1.03]
+    )
+
+    threshold_fig.add_vline(
+        x=threshold,
+        line_dash="dash",
+        line_color=RED,
+        annotation_text=f"Selected Threshold = {threshold:.2f}"
+    )
+
     return (
         f"{accuracy:.1%}",
         f"{precision:.1%}",
@@ -2724,6 +3010,9 @@ def update_model_heart(threshold):
         format_chart_heart(confusion_fig),
         format_chart_heart(roc_fig),
         format_chart_heart(prob_fig),
+        format_chart_heart(pr_fig_heart),
+        format_chart_heart(threshold_fig),
+        format_chart_heart(feature_importance_fig_h),
     )
 
 # --- Dataset 2: Diabetes ---
@@ -3151,10 +3440,6 @@ def update_model_kidney(threshold):
     roc_fig.update_xaxes(range=[0, 1])
     roc_fig.update_yaxes(range=[0, 1.03])
 
-    # ========================================================
-    # PRECISION-RECALL CURVE
-    # ========================================================
-
     pr_fig = px.area(
         x=recall_k,
         y=precision_k,
@@ -3172,11 +3457,6 @@ def update_model_kidney(threshold):
 
     pr_fig.update_xaxes(range=[0, 1])
     pr_fig.update_yaxes(range=[0, 1.05])
-
-
-    # ========================================================
-    # THRESHOLD ANALYSIS
-    # ========================================================
 
     threshold_fig = px.line(
         threshold_metrics_df_k,
