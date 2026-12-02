@@ -2,7 +2,6 @@
 import os
 import cv2
 import numpy as np
-import matplotlib.pyplot as plt
 from sklearn.metrics import confusion_matrix, classification_report
 from sklearn.metrics import precision_score, recall_score, f1_score 
 
