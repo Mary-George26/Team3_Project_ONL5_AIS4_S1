@@ -139,13 +139,9 @@ This project provides an end-to-end decision-support platform covering four heal
    ```
 
 ## How to Run
-1. Start the **FastAPI** server from the `Healthcare API` folder:
-   ```bash
-   cd "Healthcare API"
-   uvicorn Healthcare_api:app --reload
-   ```
-2. In another terminal, start the **Dash** dashboard from the `Healthcare Dashboard` folder:
-   ```bash
-   cd "Healthcare Dashboard"
-   python dashboard.py
-   ```
+
+### 1. Run the Unified Application (Recommended)
+Run the unified FastAPI + Dash server (with the prediction frontend embedded inside the dashboard):
+
+```bash
+python unified_app.py
