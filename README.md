@@ -1,12 +1,127 @@
 # Healthcare Predictive Analytics System
 
-An end-to-end healthcare decision-support and predictive analytics system covering:
-- Cardiovascular Disease risk prediction
-- Chronic Kidney Disease (CKD) risk prediction
-- Diabetes risk prediction
-- Bone Fracture detection from X-ray images
+## Overview & Team
+- **Project:** Healthcare Predictive Analytics System
+- **Program:** Digital Egypt Pioneers Initiative (DEPI) — Data Science Track
+- **Group / Team:** `ONL5_AIS4_S1` | Team ID: `221`
+- **Team Members:** Mary George Nagibe Abdelmessih, Madona Hany Shaker, Omar Abdelatty Hassan Ahmed, Aliaa Naser Abdelhamed, Mohamed Alzaeem Ghonime
 
-> **Disclaimer:** This project is developed for educational and decision-support purposes only and does not replace professional medical diagnosis.
+This project provides an end-to-end decision-support platform covering four healthcare conditions:
+- **Cardiovascular Disease** (tabular classification)
+- **Chronic Kidney Disease (CKD)** (tabular classification)
+- **Diabetes** (tabular classification)
+- **Bone Fracture Detection** (X-ray image classification)
+
+> **Disclaimer:** This system is intended for educational and decision-support purposes only and does not replace professional medical diagnosis or clinical validation.
+
+---
+
+## Module 1: Cardiovascular Disease Prediction
+
+### Dataset & Preprocessing
+- **Source:** Kaggle Cardiovascular Disease Dataset (70,000 records, 13 initial columns; target: `cardio` binary classification).
+- **Cleaning & Feature Engineering:**
+  - Dropped `id`, converted age from days to `age_years`, and recalculated `BMI` after gender-based median imputation for missing `height` and `weight` values.
+  - Removed duplicate patient records (excluding `id`) and handled invalid/extreme blood pressure values (`ap_hi`, `ap_lo`), capping diastolic pressure above `120 mmHg` while preserving reference columns.
+  - Used `Pipeline` / `ColumnTransformer` to prevent data leakage.
+
+### Key EDA & Dashboard Insights
+- **Balanced Classes:** Roughly balanced target distribution (~50.5% without disease vs. ~49.5% with disease).
+- **Strongest Risk Indicators:** Systolic and diastolic blood pressure (`ap_hi`, `ap_lo`), age (higher risk in older age groups, e.g., ~66.0% in `60+` vs. ~24.2% in `Under 40`), and cholesterol levels (~76.3% disease rate at the highest level vs. ~43.5% at normal).
+- **Dashboard Visuals:** Includes breakdowns by age group, cholesterol level, and systolic blood pressure distributions across classes.
+
+### Modeling & Evaluation
+- **Split & Validation:** 80/20 stratified train-test split (`random_state=42`), 5-fold cross-validation for Logistic Regression, and 3-fold `GridSearchCV` for Random Forest tuning.
+- **Test Set Comparison:**
+  - **Logistic Regression (baseline):** Accuracy `0.7207`, Precision `0.7474`, Recall `0.6577`, F1 `0.6997`, ROC-AUC `0.7877`
+  - **Logistic Regression (tuned):** Accuracy `0.7211`, Precision `0.7477`, Recall `0.6585`, F1 `0.7003`, ROC-AUC `0.7876`
+  - **Decision Tree (no tuning):** Accuracy `0.6343`, Precision `0.6306`, Recall `0.6299`, F1 `0.6302`, ROC-AUC `0.6342`
+  - **Random Forest (default):** Accuracy `0.7053`, Precision `0.7066`, Recall `0.6916`, F1 `0.6990`, ROC-AUC `0.7644`
+  - **Random Forest (tuned):** Accuracy `0.7305`, Precision `0.7497`, Recall `0.6835`, F1 `0.7151`, ROC-AUC `0.7973`
+- **Selected Model:** **Logistic Regression** was selected for final deployment due to strong generalization without overfitting (train ~72.9% vs. test ~72.1%), clear feature interpretability (`ap_hi`, cholesterol, and age as top drivers), and near-parity with Random Forest (~1% difference in accuracy).
+
+### API & Inference
+- Accepts patient demographic, lifestyle, and clinical inputs (gender, age, height, weight, blood pressure, cholesterol, glucose, smoking, alcohol, physical activity), computes `BMI` automatically, returns prediction and probability, and suggests Cardiology consultation/appointments when relevant.
+
+---
+
+## Module 2: Chronic Kidney Disease (CKD) Prediction
+
+### Dataset & Preprocessing
+- **Source:** Kaggle Chronic Kidney Disease Dataset (15,049 records; binary target `Chronic_Kidney_Disease`: `no` ~51.14% / 7,696 records vs. `si` ~48.86% / 7,353 records).
+- **Cleaning & Feature Engineering:**
+  - Standardized column names from Spanish to English, dropped missing target rows, and excluded `Patient_ID` as well as derived category columns (`Age_Group`, `Blood_Pressure_Category`, `Blood_Glucose_Category`) during modeling.
+  - Applied mode imputation for categorical features (`Pus_Cell_Clumps`, `Bacteria`, `Appetite`) and median imputation for `Serum_Creatinine`.
+  - Adjusted `Specific_Gravity` values (`>= 1000` divided by `1000` and clipped to `1.005–1.030`) and scaled/aligned `Albumin` and `Sugar` values to `0–5`, while retaining outliers flagged by IQR for inspection rather than automatic removal.
+  - Built preprocessing inside a `Pipeline` and `ColumnTransformer` (median + `StandardScaler` for numeric features; most-frequent + `OneHotEncoder(handle_unknown='ignore')` for categorical features).
+
+### Key EDA & Dashboard Insights
+- **Balanced Classes:** Nearly balanced target classes (~51.1% No CKD vs. ~48.9% CKD).
+- **Clinical Patterns & Sensitivity:** Explored distributions and correlations across age, blood pressure, serum creatinine, blood urea, hemoglobin, albumin, and blood glucose. A sensitivity check excluding `Red_Blood_Cells` and `Pus_Cells` showed a notable drop in performance (accuracy `92.46%`, F1 `92.33%`, ROC-AUC `96.34%`), highlighting their strong association with the target and the need to verify feature definitions and provenance.
+
+### Modeling & Evaluation
+- **Split & Validation:** 80/20 stratified train-test split (`random_state=42`, 12,039 train / 3,010 test) with 3-fold `StratifiedKFold` cross-validation on the training set (selected by mean F1-score).
+- **3-Fold CV Comparison (Mean F1-Score):**
+  - **Logistic Regression (`max_iter=2000`, `class_weight='balanced'`):** `99.7792%` (SD `0.02382` percentage points)
+  - **Random Forest (`250` trees, `class_weight='balanced_subsample'`):** `99.7366%` (SD `0.03142` percentage points)
+  - **Extra Trees (`250` trees, `class_weight='balanced'`):** `99.7366%` (SD `0.03142` percentage points)
+- **Final Test Set Performance (Logistic Regression):** Accuracy `99.83%`, Precision `99.80%`, Recall `99.86%`, F1-score `99.83%`, ROC-AUC `99.96%` (confusion matrix: `[[1536, 3], [2, 1469]]`). Note that such high metrics on this dataset warrant external validation and review of feature provenance before any real-world application.
+
+### API & Inference
+- Served via `/predict/kidney` in FastAPI using 19 clinical/lab inputs, returning CKD/No CKD prediction and probabilities, along with **Nephrology** specialty recommendations and available appointment slots.
+
+---
+
+## Module 3: Diabetes Prediction
+
+### Dataset & Preprocessing
+- **Source:** Kaggle Diabetes Dataset (`diabetes_cleaned.csv` — 95,968 final records, 15 columns, 0 missing values; class distribution: ~91.16% non-diabetic / 87,487 rows vs. ~8.84% diabetic / 8,481 rows).
+- **Cleaning & Feature Engineering:**
+  - Started from 100,000 rows and 9 columns, removed 3,854 full duplicates and 178 extra duplicates after label standardization, and standardized `gender` and `smoking_history` (mapping `No Info` to `unknown` and merging `not current` and `ever` into `former`).
+  - Engineered derived features including `bmi_capped` (99th percentile), `age_group`, `bmi_category`, `risk_score`, `hba1c_x_glucose`, and `age_x_bmi`, using `ColumnTransformer` with `StandardScaler` and `OneHotEncoder(handle_unknown='ignore')`.
+
+### Key EDA & Dashboard Insights
+- **Imbalanced Classes & Top Drivers:** Diabetic cases represent ~8.84% of the dataset, with markedly higher mean blood glucose (194.02 vs. 132.81) and HbA1c (6.93 vs. 5.40), and the strongest linear correlation coming from `hba1c_x_glucose` (`0.570`).
+- **Demographic & Risk Trends:** Prevalence increases across older ages (~20.9% in `60+`), higher BMI/obesity (~18.0%), and higher `risk_score`.
+- **Dashboard Views:** Covers patient exploration (filters, KPIs, lab scatter plots, group rates), model evaluation (threshold controls, ROC curve, top standardized drivers), and individual patient risk estimation.
+
+### Modeling & Evaluation
+- **Comparison at Threshold `0.35` (Stratified 80/20 Split):**
+  - **Gradient Boosting:** Accuracy `97.16%`, Precision `90.33%`, Recall `75.37%`, F1-Score `0.8218`, ROC-AUC `0.9807`
+  - **Random Forest:** Accuracy `96.61%`, Precision `83.76%`, Recall `75.58%`, F1-Score `0.7946`, ROC-AUC `0.9720`
+  - **Logistic Regression:** Accuracy `84.34%`, Precision `35.23%`, Recall `95.97%`, F1-Score `0.5154`, ROC-AUC `0.9725`
+- **Selected Model:** **Gradient Boosting** (`best_diabetes_model.pkl`) was selected for offering the best balance between precision (`90.33%`) and recall (`75.37%`) with the highest F1-score (`0.8218`) and ROC-AUC (`0.9807`).
+
+### API & Inference
+- Served via `/predict` in FastAPI using patient demographic, medical history, BMI, HbA1c, and blood glucose inputs, computing the engineered features automatically, returning the prediction, probability, decision threshold, and risk score, and suggesting **Endocrinology** consultations and appointments.
+
+---
+
+## Module 4: Bone Fracture Detection (X-Ray Images)
+
+### Dataset & Preprocessing
+- **Source:** Kaggle Bone Fracture Multi-Region X-Ray Data (`10,581` images across `fractured` and `not fractured` classes, split into `train`, `val`, and `test`).
+- **Split & Image Processing:**
+  - **Train:** `9,246` images (`4,606` fractured, `4,640` not fractured)
+  - **Validation:** `829` images (`337` fractured, `492` not fractured)
+  - **Test:** `506` images (`238` fractured, `268` not fractured)
+  - Loaded with OpenCV (`cv2.imread`), skipped unreadable files, and resized images to `60 × 60` pixels for model training.
+
+### Modeling & Evaluation
+- **Model:** Convolutional Neural Network (CNN) with 3 convolutional layers, MaxPooling layers, and fully connected layers trained for 10 epochs with validation monitoring.
+- **Test Set Performance:** Accuracy `98.81%`, ROC-AUC `0.9935`, F1-Score `0.99` (fractured: Precision `0.98`, Recall `1.00`; not fractured: Precision `1.00`, Recall `0.98`).
+
+### API & Inference
+- Accepts a bone X-ray image upload, preprocesses and classifies it with the CNN model, returns the predicted class (`Fractured` or `Not Fractured`) and confidence score, and recommends **Orthopedics** specialists and appointment slots when a fracture is detected.
+
+---
+
+## System Integration, Limitations & Future Work
+- **End-to-End Workflow:** Integrates Cardiovascular Disease, CKD, Diabetes, and Bone Fracture models with FastAPI endpoints, Dash/patient interfaces, specialty recommendations (`Cardiology`, `Nephrology`, `Endocrinology`, `Orthopedics`), and appointment scheduling views.
+- **Limitations:** Trained on public datasets without clinical validation or real-time hospital EHR/booking integration; intended strictly for educational and preliminary decision support rather than medical diagnosis.
+- **Future Improvements:** Validate on broader clinical cohorts, integrate hospital systems with proper authorization and real-time scheduling, and expand interface and diagnostic coverage.
+
+---
 
 ## Project Structure
 - `Cardiovascular Disease dataset/` — Data processing, modeling, and evaluation files.
@@ -21,6 +136,7 @@ An end-to-end healthcare decision-support and predictive analytics system coveri
 2. Install dependencies:
    ```bash
    pip install -r requirements.txt
+   ```
 
 ## How to Run
 1. Start the **FastAPI** server from the `Healthcare API` folder:
