@@ -1,0 +1,16 @@
+numpy
+pandas
+scikit-learn
+joblib
+matplotlib
+seaborn
+opencv-python
+tensorflow
+fastapi
+uvicorn
+python-multipart
+pydantic
+dash
+dash-bootstrap-components
+plotly
+ipython
