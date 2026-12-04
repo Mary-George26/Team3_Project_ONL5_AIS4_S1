@@ -156,7 +156,7 @@ Standalone Prediction Frontend: http://127.0.0.1:8000/app
 
 Interactive API Docs (Swagger UI): http://127.0.0.1:8000/docs
 
-2. Run Services Separately (Optional)
+### 2. Run Services Separately (Optional)
 Start the FastAPI server from the Healthcare API folder:
 
 cd "Healthcare API"
