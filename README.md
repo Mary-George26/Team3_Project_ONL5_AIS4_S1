@@ -158,10 +158,11 @@ Interactive API Docs (Swagger UI): http://127.0.0.1:8000/docs
 
 2. Run Services Separately (Optional)
 Start the FastAPI server from the Healthcare API folder:
-```
+
 cd "Healthcare API"
 ```
 uvicorn Healthcare_api:app --reload
+```
 In another terminal, start the Dash dashboard from the Healthcare Dashboard folder:
 
 cd "Healthcare Dashboard"
