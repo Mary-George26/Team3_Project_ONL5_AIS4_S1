@@ -141,7 +141,28 @@ This project provides an end-to-end decision-support platform covering four heal
 ## How to Run
 
 ### 1. Run the Unified Application (Recommended)
-Run the unified FastAPI + Dash server (with the prediction frontend embedded inside the dashboard):
+Start the integrated FastAPI + Dash server (which serves the prediction APIs, the analytics dashboard, and the embedded patient prediction interface):
 
-```bash
+```
 python unified_app.py
+(Note: If unified_app.py is inside a subfolder, cd into that folder first.)
+
+Once running, open in your browser:
+
+Unified Dashboard & Prediction Tab: http://127.0.0.1:8000/dashboard/
+
+Standalone Prediction Frontend: http://127.0.0.1:8000/app
+
+Interactive API Docs (Swagger UI): http://127.0.0.1:8000/docs
+
+2. Run Services Separately (Optional)
+Start the FastAPI server from the Healthcare API folder:
+
+Bash
+cd "Healthcare API"
+uvicorn Healthcare_api:app --reload
+In another terminal, start the Dash dashboard from the Healthcare Dashboard folder:
+
+Bash
+cd "Healthcare Dashboard"
+python dashboard.py
