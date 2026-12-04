@@ -130,11 +130,12 @@ This project provides an end-to-end decision-support platform covering four heal
 - `Bone Fracture X-Ray dataset/` — X-ray model training and evaluation files.
 - `Healthcare API/` — FastAPI backend (`Healthcare_api.py`), frontend (`Healthcare_frontend.html`), models (`fracture_cnn_model.keras`, `cardio_logreg_full_features.joblib`, `ckd_best_model.joblib`, `diabetes_model_outputs/`), and runtime data (`diabetes_cleaned.csv`, `fake_doctors_simple.csv`, `fake_appointments_simple.csv`).
 - `Healthcare Dashboard/` — Interactive Dash app (`dashboard.py`) with required models and cleaned datasets (`cardio_cleaned.csv`, `ckd_test_predictions.csv`, `diabetes_cleaned.csv`, `kidney_cleaned.csv`, `diabetes_model_outputs/`).
+- `healthcare-predictive-analytics-system/` — Unified application workspace combining the FastAPI backend (`Healthcare_api.py`), prediction frontend (`Healthcare_frontend.html`), interactive Dash dashboard (`dashboard.py`), unified server entry point (`unified_app.py`), trained models (`fracture_cnn_model.keras`, `cardio_logreg_full_features.joblib`, `ckd_best_model.joblib`, `diabetes_model_outputs/`), and cleaned datasets (`cardio_cleaned.csv`, `ckd_test_predictions.csv`, `diabetes_cleaned.csv`, `kidney_cleaned.csv`, `fake_doctors_simple.csv`, `fake_appointments_simple.csv`).
 
 ## Setup & Installation
 1. Create and activate a virtual environment.
 2. Install dependencies:
-   ```bash
+   ```
    pip install -r requirements.txt
    ```
 
@@ -143,6 +144,7 @@ This project provides an end-to-end decision-support platform covering four heal
 ### 1. Run the Unified Application (Recommended)
 Start the integrated FastAPI + Dash server (which serves the prediction APIs, the analytics dashboard, and the embedded patient prediction interface):
 
+cd healthcare-predictive-analytics-system
 ```
 python unified_app.py
 ```
