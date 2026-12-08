@@ -12,6 +12,7 @@ from tensorflow.keras.models import load_model, model_from_json
 import json
 from datetime import date
 import tensorflow as tf
+import keras
 
 
 # ============================================================
@@ -148,36 +149,23 @@ print("CKD classes:", CKD_CLASSES)
 # --- Dataset 4: Bone Fracture Classification ---
 
 # Load optimized AlexNet model
-
-FRACTURE_MODEL_FILE = (
-    BASE_DIR
-    / "alexnet_optimized_model.keras"
-    / "best_alexnet_optimized.keras"
-)
-
-if not FRACTURE_MODEL_FILE.exists():
-    raise FileNotFoundError(
-        f"Fracture model not found: {FRACTURE_MODEL_FILE}"
-    )
-
-fracture_model = tf.keras.models.load_model(
-    FRACTURE_MODEL_FILE,
-    compile=False
-)
-
-# Image preprocessing settings
+FRACTURE_MODEL_DIR = BASE_DIR / "best_alexnet_optimized.keras"
+FRACTURE_CONFIG_FILE = FRACTURE_MODEL_DIR / "config.json"
+FRACTURE_WEIGHTS_FILE = FRACTURE_MODEL_DIR / "model.weights.h5"
 
 IMG_SIZE = 224
-
-# Class names
-
 FRACTURE_CATEGORIES = ["fractured", "not fractured"]
 
-print("Optimized AlexNet loaded successfully!")
-print("Model input shape:", fracture_model.input_shape)
-print("Model output shape:", fracture_model.output_shape)
-print("Image size:", IMG_SIZE)
-print("Classes:", FRACTURE_CATEGORIES)
+if not FRACTURE_CONFIG_FILE.exists() or not FRACTURE_WEIGHTS_FILE.exists():
+    raise FileNotFoundError(
+        f"Fracture model files not found in: {FRACTURE_MODEL_DIR}"
+    )
+
+with open(FRACTURE_CONFIG_FILE, "r", encoding="utf-8") as f:
+    model_config = json.load(f)
+
+fracture_model = keras.saving.deserialize_keras_object(model_config)
+fracture_model.load_weights(FRACTURE_WEIGHTS_FILE)
 
 
 # ============================================================
