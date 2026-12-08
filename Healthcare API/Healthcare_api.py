@@ -11,6 +11,7 @@ from fastapi import UploadFile, File
 from tensorflow.keras.models import load_model, model_from_json
 import json
 from datetime import date
+import tensorflow as tf
 
 
 # ============================================================
@@ -143,36 +144,41 @@ print("CKD features:", CKD_FEATURES)
 print("CKD categories:", CKD_ALLOWED_CATEGORIES)
 print("CKD classes:", CKD_CLASSES)
 
-# --- Dataset 4: Bone Fracture Classification ---
-# Load saved fracture model from extracted .keras folder
-FRACTURE_MODEL_DIR = BASE_DIR / "fracture_cnn_model.keras"
-CONFIG_FILE = FRACTURE_MODEL_DIR / "config.json"
-WEIGHTS_FILE = FRACTURE_MODEL_DIR / "model.weights.h5"
 
-if not CONFIG_FILE.exists() or not WEIGHTS_FILE.exists():
+# --- Dataset 4: Bone Fracture Classification ---
+
+# Load optimized AlexNet model
+
+FRACTURE_MODEL_FILE = (
+    BASE_DIR
+    / "alexnet_optimized_model.keras"
+    / "best_alexnet_optimized.keras"
+)
+
+if not FRACTURE_MODEL_FILE.exists():
     raise FileNotFoundError(
-        f"Missing config.json or model.weights.h5 inside: {FRACTURE_MODEL_DIR}"
+        f"Fracture model not found: {FRACTURE_MODEL_FILE}"
     )
 
-with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-    config_data = json.load(f)
-
-# في بعض ملفات Keras 3 يكون شكل الموديل داخل مفتاح "config" أو كـ JSON مباشرة
-model_json_str = json.dumps(config_data)
-fracture_model = model_from_json(model_json_str)
-fracture_model.load_weights(WEIGHTS_FILE)
+fracture_model = tf.keras.models.load_model(
+    FRACTURE_MODEL_FILE,
+    compile=False
+)
 
 # Image preprocessing settings
-IMG_SIZE = 60
+
+IMG_SIZE = 224
 
 # Class names
+
 FRACTURE_CATEGORIES = ["fractured", "not fractured"]
 
-print("Fracture model loaded successfully!")
+print("Optimized AlexNet loaded successfully!")
 print("Model input shape:", fracture_model.input_shape)
 print("Model output shape:", fracture_model.output_shape)
 print("Image size:", IMG_SIZE)
 print("Classes:", FRACTURE_CATEGORIES)
+
 
 # ============================================================
 # 2. CREATE FASTAPI APP
@@ -461,59 +467,87 @@ def predict_kidney(patient: KidneyPatient):
         "doctors": doctors,
     }
 
+
 # --- Dataset 4: Bone Fracture Classification ---
+
 @app.post("/predict/fracture")
 async def predict_fracture(file: UploadFile = File(...)):
 
     # 1. READ UPLOADED IMAGE
+
     image_bytes = await file.read()
+
     image_array = np.frombuffer(
         image_bytes,
         dtype=np.uint8
     )
+
     image = cv2.imdecode(
         image_array,
         cv2.IMREAD_COLOR
     )
+
     # 2. VALIDATE IMAGE
+
     if image is None:
         raise HTTPException(
             status_code=400,
             detail="Invalid image file"
         )
+
     # 3. PREPROCESS IMAGE
+
+    image = cv2.cvtColor(
+        image,
+        cv2.COLOR_BGR2RGB
+    )
+
     image = cv2.resize(
         image,
         (IMG_SIZE, IMG_SIZE)
     )
-    image = image / 255.0
+
+    image = image.astype(np.float32) / 255.0
+
     image = np.expand_dims(
         image,
         axis=0
     )
+
     # 4. MODEL PREDICTION
+
     probabilities = fracture_model.predict(
         image,
         verbose=0
     )[0]
+
     prediction_index = int(
         np.argmax(probabilities)
     )
+
     confidence = float(
         probabilities[prediction_index]
     )
+
     prediction_label = FRACTURE_CATEGORIES[
         prediction_index
     ]
+
+    # 5. RECOMMEND DOCTORS
+
     doctors = []
+
     if prediction_label == "fractured":
         doctors = get_doctors_and_slots("Orthopedics")
-    # 5. RETURN RESPONSE
+
+    # 6. RETURN RESPONSE
+
     return {
-        "model": "CNN",
+        "model": "Optimized AlexNet",
         "prediction": prediction_label,
         "prediction_code": prediction_index,
         "confidence": round(confidence, 4),
+
         "probabilities": {
             FRACTURE_CATEGORIES[0]: round(
                 float(probabilities[0]), 4
@@ -522,10 +556,14 @@ async def predict_fracture(file: UploadFile = File(...)):
                 float(probabilities[1]), 4
             ),
         },
+
         "recommended_specialty": (
             "Orthopedics"
             if prediction_label == "fractured"
             else None
         ),
+
         "doctors": doctors,
+
+        "note": "This prediction is for assistance only and is not a final medical diagnosis."
     }
