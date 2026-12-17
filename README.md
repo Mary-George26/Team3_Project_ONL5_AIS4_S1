@@ -97,23 +97,50 @@ This project provides an end-to-end decision-support platform covering four heal
 
 ---
 
-## Module 4: Bone Fracture Detection (X-Ray Images)
+## Module 4: Bone Fracture Detection Using X-Ray Images
 
-### Dataset & Preprocessing
-- **Source:** Kaggle Bone Fracture Multi-Region X-Ray Data (`10,581` images across `fractured` and `not fractured` classes, split into `train`, `val`, and `test`).
-- **Split & Image Processing:**
-  - **Train:** `9,246` images (`4,606` fractured, `4,640` not fractured)
-  - **Validation:** `829` images (`337` fractured, `492` not fractured)
-  - **Test:** `506` images (`238` fractured, `268` not fractured)
-  - Loaded with OpenCV (`cv2.imread`), skipped unreadable files, and resized images to `60 × 60` pixels for model training.
+### Dataset Source and Description
+The dataset used in this module is the **Bone Fracture Multi-Region X-Ray Data**, obtained from Kaggle. It contains **10,581** X-ray images across multiple body regions, classified into two categories:
+- **Fractured:** Images showing bone fractures.
+- **Not Fractured:** Images showing no bone fractures.
 
-### Modeling & Evaluation
-- **Model:** Convolutional Neural Network (CNN) with 3 convolutional layers, MaxPooling layers, and fully connected layers trained for 10 epochs with validation monitoring.
-- **Test Set Performance:** Accuracy `98.81%`, ROC-AUC `0.9935`, F1-Score `0.99` (fractured: Precision `0.98`, Recall `1.00`; not fractured: Precision `1.00`, Recall `0.98`).
+### Data Preparation and Preprocessing
+- **Group-Aware Data Splitting:** Images were grouped before splitting to prevent data leakage across the training, validation, and testing sets.
+- **Image Validation:** Loaded images using OpenCV (`cv2.imread`) while skipping corrupted or unreadable files.
+- **Image Resizing:** Standardized all images to **60 × 60** pixels.
+- **Duplicate Removal:** Identified and removed duplicate images during data preparation.
 
-### API & Inference
-- Accepts a bone X-ray image upload, preprocesses and classifies it with the CNN model, returns the predicted class (`Fractured` or `Not Fractured`) and confidence score, and recommends **Orthopedics** specialists and appointment slots when a fracture is detected.
+### Processed Dataset Distribution
 
+| Dataset Split | Fractured | Not Fractured | Total |
+| :--- | :---: | :---: | :---: |
+| **Training** | 4,606 | 4,640 | 9,246 |
+| **Validation** | 337 | 492 | 829 |
+| **Testing** | 238 | 268 | 506 |
+| **Total** | **5,181** | **5,400** | **10,581** |
+
+### Model Development
+A **Convolutional Neural Network (CNN)** was built and trained from scratch for binary classification. The architecture consists of three convolutional layers, MaxPooling layers, and fully connected layers, trained for **10 epochs** with validation monitoring.
+
+### Model Evaluation
+The model was evaluated on the test set using **Accuracy**, **Precision**, **Recall**, **F1-Score**, and **ROC-AUC**.
+
+#### Test Set Performance
+- **Accuracy:** `98.81%`
+- **ROC-AUC:** `0.9935`
+- **F1-Score:** `0.99`
+
+#### Class-Wise Performance
+
+| Class | Precision | Recall |
+| :--- | :---: | :---: |
+| **Fractured** | 0.98 | 1.00 |
+| **Not Fractured** | 1.00 | 0.98 |
+
+### API Integration and Prediction
+The trained CNN model is integrated into the application using **FastAPI**. The endpoint accepts uploaded X-ray images, applies the required preprocessing pipeline, and returns the predicted class (**Fractured** or **Not Fractured**) along with a confidence score. When a fracture is detected, the system recommends **Orthopedics** specialists and available appointment slots.
+
+> **Disclaimer:** This module supports preliminary fracture screening only and does not replace professional medical diagnosis.
 ---
 
 ## System Integration, Limitations & Future Work
