@@ -18,30 +18,42 @@ This project provides an end-to-end decision-support platform covering four heal
 
 ## Module 1: Cardiovascular Disease Prediction
 
-### Dataset & Preprocessing
-- **Source:** Kaggle Cardiovascular Disease Dataset (70,000 records, 13 initial columns; target: `cardio` binary classification).
-- **Cleaning & Feature Engineering:**
-  - Dropped `id`, converted age from days to `age_years`, and recalculated `BMI` after gender-based median imputation for missing `height` and `weight` values.
-  - Removed duplicate patient records (excluding `id`) and handled invalid/extreme blood pressure values (`ap_hi`, `ap_lo`), capping diastolic pressure above `120 mmHg` while preserving reference columns.
-  - Used `Pipeline` / `ColumnTransformer` to prevent data leakage.
+### Dataset Source & Description
+- **Source:** Kaggle Cardiovascular Disease Dataset (`70,000` initial records, `13` columns; demographic, medical, and lifestyle features).
+- **Target Variable:** `cardio` (binary classification: `0` = No cardiovascular disease, `1` = Cardiovascular disease present).
+
+### Data Understanding, Cleaning & Preprocessing
+- Dropped the identifier column (`id`) and converted `age` from days into `age_years`.
+- Handled missing `height` and `weight` values using gender-based median imputation, then recalculated `BMI`.
+- Removed duplicate patient records (excluding `id`) and checked for invalid/extreme measurements (`ap_hi`, `ap_lo`, `height`, `weight`).
+- Used the IQR method to flag outliers while retaining plausible medical values; capped diastolic blood pressure (`ap_lo`) above `120 mmHg` at `120` while keeping original values in a reference column.
+- Applied preprocessing (median imputation and standardization for Logistic Regression) inside a `Pipeline` to prevent data leakage.
 
 ### Key EDA & Dashboard Insights
-- **Balanced Classes:** Roughly balanced target distribution (~50.5% without disease vs. ~49.5% with disease).
-- **Strongest Risk Indicators:** Systolic and diastolic blood pressure (`ap_hi`, `ap_lo`), age (higher risk in older age groups, e.g., ~66.0% in `60+` vs. ~24.2% in `Under 40`), and cholesterol levels (~76.3% disease rate at the highest level vs. ~43.5% at normal).
-- **Dashboard Visuals:** Includes breakdowns by age group, cholesterol level, and systolic blood pressure distributions across classes.
+- **Class Balance:** Balanced target distribution (~50.5% without disease vs. ~49.5% with disease; majority-class baseline is ~50.5%).
+- **Key Risk Drivers:** Systolic and diastolic blood pressure (`ap_hi`, `ap_lo`) separate classes best; `cholesterol` (up to ~76% at level 3) and `age_years` (rising from ~17.3% under 40 to ~75.3% at 60–69) strongly correlate with disease. `height`, `gender`, `smoke`, and `alco` have weak separation.
+- **Dashboard Views:** Class distribution, within-class histograms, boxplots by class, disease rate by category/age group, stacked cholesterol chart, and Age vs. Systolic BP scatter plot.
 
 ### Modeling & Evaluation
-- **Split & Validation:** 80/20 stratified train-test split (`random_state=42`), 5-fold cross-validation for Logistic Regression, and 3-fold `GridSearchCV` for Random Forest tuning.
+- **Validation:** Stratified 80/20 train-test split (`random_state=42`), 5-fold cross-validation for Logistic Regression (mean CV accuracy `86.98%`, best `C=0.01` with CV accuracy `86.99%`), and 3-fold `GridSearchCV` for Random Forest (`max_depth=12`, `min_samples_leaf=20`, CV accuracy `86.5%`).
 - **Test Set Comparison:**
-  - **Logistic Regression (baseline):** Accuracy `0.7207`, Precision `0.7474`, Recall `0.6577`, F1 `0.6997`, ROC-AUC `0.7877`
-  - **Logistic Regression (tuned):** Accuracy `0.7211`, Precision `0.7477`, Recall `0.6585`, F1 `0.7003`, ROC-AUC `0.7876`
-  - **Decision Tree (no tuning):** Accuracy `0.6343`, Precision `0.6306`, Recall `0.6299`, F1 `0.6302`, ROC-AUC `0.6342`
-  - **Random Forest (default):** Accuracy `0.7053`, Precision `0.7066`, Recall `0.6916`, F1 `0.6990`, ROC-AUC `0.7644`
-  - **Random Forest (tuned):** Accuracy `0.7305`, Precision `0.7497`, Recall `0.6835`, F1 `0.7151`, ROC-AUC `0.7973`
-- **Selected Model:** **Logistic Regression** was selected for final deployment due to strong generalization without overfitting (train ~72.9% vs. test ~72.1%), clear feature interpretability (`ap_hi`, cholesterol, and age as top drivers), and near-parity with Random Forest (~1% difference in accuracy).
 
-### API & Inference
-- Accepts patient demographic, lifestyle, and clinical inputs (gender, age, height, weight, blood pressure, cholesterol, glucose, smoking, alcohol, physical activity), computes `BMI` automatically, returns prediction and probability, and suggests Cardiology consultation/appointments when relevant.
+| Model | Accuracy | Precision | Recall | F1 | ROC-AUC |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Logistic Regression (baseline) | `0.8606` | `0.8796` | `0.8470` | `0.8630` | `0.9362` |
+| Logistic Regression (tuned) | `0.8702` | `0.8894` | `0.8565` | `0.8726` | `0.9461` |
+| Decision Tree (no tuning) | `0.8015` | `0.8052` | `0.8147` | `0.8099` | `0.8010` |
+| Random Forest (default) | `0.8605` | `0.8745` | `0.8537` | `0.8640` | `0.9376` |
+| Random Forest (tuned) | `0.8649` | `0.8863` | `0.8486` | `0.8671` | `0.9419` |
+
+- **Selected Model:** **Logistic Regression (tuned, `C=0.01`)** was chosen for deployment due to strong generalization, regularization against overfitting, and interpretability (`ap_hi`, `age_years`, `cholesterol`, and `bmi` as leading drivers).
+  - **Final Test Metrics:** Accuracy `87.02%`, Precision `88.94%`, Recall `85.65%`, F1 `87.26%`, ROC-AUC `0.9461`.
+  - **Evaluation Figures:** Confusion Matrix (`TN=5,847`, `TP=6,105`, `FP=759`, `FN=1,023`), ROC Curve, and Precision-Recall Curve (`AP = 0.954`).
+
+### API & Prediction
+- **Inputs:** Gender, age, height, weight, blood pressure (`ap_hi`, `ap_lo`), cholesterol, glucose, smoking, alcohol consumption, and physical activity.
+- **Automatic Features:** `BMI` calculated from height and weight.
+- **Outputs:** Predicted class (`Heart Disease` or `No Heart Disease`), probability, calculated `BMI`, and Cardiology doctor/appointment recommendations.
 
 ---
 
